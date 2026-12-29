@@ -13,9 +13,11 @@ Check open issues/milestones before starting anything.
 
 ## Repo layout
 
-- `packages/core` — pack schema (zod → emitted JSON Schema), validation, shared result types
+- `taxonomy.yaml` — repo-wide failure taxonomy; checks reference its entry ids
+- `packages/core` — panel schema (zod → emitted JSON Schema), validation, shared types
 - `packages/cli` — `paneldx` CLI: `validate`, `run`, `generate`, `cases`, `gate`
-- `packs/` — versioned eval packs (content; semvered independently of the tool)
+- `panels/` — versioned eval panels (content; semvered independently of the tool).
+  Panels are inputs + expectations only — never run outputs, baselines, or results
 - `examples/demo-sut` — reference system-under-test for local + mutation testing
 - `apps/` — dashboard (deferred milestone)
 

@@ -2,19 +2,62 @@
 
 **Run the panel before you ship.**
 
-paneldx is a versioned clinical eval pack + thin harness: synthetic PHI-free patient cases,
-clinician-style rubrics, and named failure taxonomies — plugged into the eval runner and
-observability stack you already run, with a per-slice pass/fail gate on every PR.
+paneldx is versioned clinical eval panels + a thin harness: synthetic PHI-free patient
+encounters, clinician-style rubrics, and a named failure taxonomy — plugged into the eval
+runner and observability stack you already run, with a pass/fail gate on every PR.
 
-Status: early development (M0 scaffold). See `packs/clinical-notes` for the first panel.
+Status: early development (M0). The first panel (`panels/clinical-notes`) validates;
+live LLM runs land with milestone M1.
+
+## Getting started
+
+Prerequisites: Node 22.18+ and pnpm 12.
+
+```bash
+git clone git@github.com:joshuamcginnis/paneldx.git && cd paneldx
+pnpm install
+
+# validate the example panel (schema + cross-references)
+pnpm validate:panels
+
+# see the execution plan for a run (no LLM calls)
+pnpm paneldx run panels/clinical-notes --dry-run
+```
+
+### Anatomy of a panel
+
+```
+taxonomy.yaml                       # repo-wide failure vocabulary
+panels/clinical-notes/
+├── panel.yaml                      # identity, task, judge defaults, check library
+├── prompts/                        # judge prompts, one file per rubric check
+└── encounters/ortho-0001/          # one synthetic patient encounter
+    ├── encounter.yaml              # labels, inputs, facts, checks + thresholds
+    ├── fhir.json                   # synthetic chart
+    ├── transcript.md               # synthetic visit dialogue (with seeded traps)
+    └── reference.md                # optional gold-standard note
+```
+
+Checks come in two types: **deterministic** (rule-based, verified against the encounter's
+`facts` — no clinical judgment needed) and **llm-rubric** (a judge model scores a prompt).
+Thresholds are 0..1; `1.0` is a hard gate. Each encounter subscribes to checks from the
+panel's library and can override thresholds.
+
+### Add your own encounter
+
+1. `mkdir panels/clinical-notes/encounters/<your-id>`
+2. Add `encounter.yaml` (copy `ortho-0001`'s as a starting point) plus your transcript/chart files
+3. Fill in `facts` for any deterministic checks you apply — `pnpm validate:panels` will tell you what's missing
+4. Run `pnpm validate:panels` — it catches unknown checks, missing files, and bad thresholds
 
 ## Layout
 
-- `packages/core` — pack schema (zod → JSON Schema), validation
-- `packages/cli` — `paneldx` CLI (`validate`, `run`, `generate`, `cases`)
-- `packs/` — versioned eval packs (content; semvered independently)
+- `taxonomy.yaml` — repo-wide failure taxonomy
+- `packages/core` — panel schema (zod → JSON Schema), validation
+- `packages/cli` — `paneldx` CLI (`validate`, `run`, `generate`, `cases`, `gate`)
+- `panels/` — versioned eval panels (content; semvered independently)
 - `examples/demo-sut` — reference system-under-test for local + mutation testing
-- `apps/` — dashboard (later milestone)
+- `apps/` — dashboard (deferred milestone)
 
 ## Dev
 
