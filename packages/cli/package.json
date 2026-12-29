@@ -1,0 +1,20 @@
+{
+  "name": "@paneldx/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "paneldx CLI: validate, run, generate, cases, gate",
+  "bin": {
+    "paneldx": "./src/index.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@paneldx/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  }
+}
