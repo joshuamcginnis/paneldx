@@ -41,6 +41,8 @@ Dev requires Node 24+ (native TS execution) and pnpm 12. CI runs Node 22/24/26.
   PR body contains `Closes #N`.
 - **Dependencies:** add sparingly and justify in the PR. Postinstall scripts are blocked and
   `minimumReleaseAge` is set — do not weaken either without an issue discussion.
+- **No placeholders:** do not commit empty/mostly-empty files, dirs, or templates "for later."
+  Structure gets added when the first real need exists, not before.
 
 ## Definition of done (every story)
 
