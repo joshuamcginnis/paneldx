@@ -13,26 +13,37 @@ import type { ChatMessage, LlmClient } from "./types.ts";
  * - deterministic checks may only use kinds the harness implements (closed enum)
  */
 
-export const DraftCheckSchema = z.discriminatedUnion("type", [
-  z.strictObject({
-    type: z.literal("deterministic"),
+// flat shape (no discriminated union): json_object-mode models produce this far
+// more reliably; the superRefine enforces the union semantics.
+export const DraftCheckSchema = z
+  .strictObject({
     id: z.string().regex(/^[a-z0-9-]+$/),
-    kind: z.enum(["medication-not-in-chart", "laterality-consistency"]),
+    type: z.enum(["deterministic", "llm-rubric"]),
     taxonomy: z.string().min(1),
     description: z.string().min(1),
     defaultThreshold: z.number().min(0).max(1),
-  }),
-  z.strictObject({
-    type: z.literal("llm-rubric"),
-    id: z.string().regex(/^[a-z0-9-]+$/),
-    taxonomy: z.string().min(1),
-    description: z.string().min(1),
-    defaultThreshold: z.number().min(0).max(1),
+    /** deterministic only */
+    kind: z.enum(["medication-not-in-chart", "laterality-consistency"]).optional(),
+    /** llm-rubric only: full judge prompt ({{TRANSCRIPT}} {{FACTS}} {{OUTPUT}} placeholders) */
+    prompt: z.string().min(1).optional(),
     scoreRange: z.tuple([z.number(), z.number()]).optional(),
-    /** full judge prompt text (uses {{TRANSCRIPT}} {{FACTS}} {{OUTPUT}} placeholders) */
-    prompt: z.string().min(1),
-  }),
-]);
+  })
+  .superRefine((c, ctx) => {
+    if (c.type === "deterministic" && !c.kind) {
+      ctx.addIssue({
+        code: "custom",
+        message: "deterministic checks require kind",
+        path: ["kind"],
+      });
+    }
+    if (c.type === "llm-rubric" && !c.prompt) {
+      ctx.addIssue({
+        code: "custom",
+        message: "llm-rubric checks require prompt",
+        path: ["prompt"],
+      });
+    }
+  });
 
 export const DraftEncounterSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -107,14 +118,37 @@ export async function generatePanelDraft(
   client: LlmClient,
   opts: { description: string; encounters: number; model: string; signal?: AbortSignal },
 ): Promise<PanelDraft> {
-  const result = await client.complete({
-    model: opts.model,
-    messages: buildGenerationMessages(opts.description, opts.encounters),
-    schema: PanelDraftSchema,
-    temperature: 0.7,
-    ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
-  });
-  return result.value;
+  const messages = buildGenerationMessages(opts.description, opts.encounters);
+  try {
+    const result = await client.complete({
+      model: opts.model,
+      messages,
+      schema: PanelDraftSchema,
+      temperature: 0.7,
+      ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+    });
+    return result.value;
+  } catch (e) {
+    // one corrective retry: json_object-mode models sometimes miss the schema once
+    const message = e instanceof Error ? e.message : String(e);
+    if (!/match schema|did not match/i.test(message)) throw e;
+    const retry = await client.complete({
+      model: opts.model,
+      messages: [
+        ...messages,
+        { role: "assistant", content: "(previous attempt failed schema validation)" },
+        {
+          role: "user",
+          content:
+            "Your previous JSON failed schema validation. Return ONLY corrected JSON matching the schema exactly: flat check objects with type/kind/prompt fields (kind only for deterministic, prompt only for llm-rubric), kebab-case ids, all required fields present.",
+        },
+      ],
+      schema: PanelDraftSchema,
+      temperature: 0.3,
+      ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+    });
+    return retry.value;
+  }
 }
 
 /** materialize a draft into the panel directory layout (returns path → file content, YAML pre-stringified) */
@@ -147,7 +181,8 @@ export function materializeDraft(draft: PanelDraft): Map<string, string> {
   files.set("panel.yaml", stringify(manifest));
 
   for (const check of draft.checks) {
-    if (check.type === "llm-rubric") files.set(`prompts/${check.id}.md`, check.prompt);
+    if (check.type === "llm-rubric" && check.prompt)
+      files.set(`prompts/${check.id}.md`, check.prompt);
   }
 
   for (const enc of draft.encounters) {
