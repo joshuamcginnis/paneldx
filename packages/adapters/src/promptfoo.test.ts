@@ -82,12 +82,24 @@ describe("emitPromptfooConfig", () => {
       threshold: 1.0, // per-encounter override resolved
       metric: "missed-escalation.escalation-captured", // taxonomy survives translation
     });
-    // {{OUTPUT}} rewritten to promptfoo's {{output}}
-    expect(String(assertion.value)).toContain("{{output}}");
+    // {{OUTPUT}} stripped to a static phrase — promptfoo's grading template supplies the output;
+    // {{output}} would render EMPTY in assert values (test-vars-only context)
+    expect(String(assertion.value)).toContain("the output above");
     expect(String(assertion.value)).not.toContain("{{OUTPUT}}");
+    expect(String(assertion.value)).not.toContain("{{output}}");
 
     expect(harnessOnly).toEqual(["enc-0001/no-hallucinated-meds"]);
-    expect(config.paneldx.harnessOnly).toEqual(harnessOnly);
+    expect(
+      (config as { metadata: { paneldx: { harnessOnly: string[] } } }).metadata.paneldx.harnessOnly,
+    ).toEqual(harnessOnly);
+  });
+
+  it("emits the required prompts key and nunjucks env syntax (not shell-style)", () => {
+    const { yaml } = emitPromptfooConfig(makePanel());
+    const config = parse(yaml) as { prompts: string[]; providers: { config: { url: string } }[] };
+    expect(config.prompts).toEqual(["{{TRANSCRIPT}}"]);
+    expect(config.providers[0]!.config.url).toContain("{{ env.SUT_URL | default(");
+    expect(yaml).not.toContain("${SUT_URL");
   });
 
   it("references the SUT via env var, never a vendor string", () => {
@@ -100,5 +112,33 @@ describe("emitPromptfooConfig", () => {
     const { yaml } = emitPromptfooConfig(makePanel());
     const config = parse(yaml) as { description: string };
     expect(config.description).toContain("test-panel v0.1.0");
+  });
+
+  it("throws on an unknown check id (fail loud, never silently drop)", () => {
+    const panel = makePanel();
+    panel.encounters[0]!.checks = [{ id: "ghost-check" }];
+    expect(() => emitPromptfooConfig(panel)).toThrow("ghost-check");
+  });
+
+  it("emits one test per encounter across multiple encounters", () => {
+    const panel = makePanel();
+    const enc2Dir = join(panel.dir, "encounters", "enc-0002");
+    mkdirSync(enc2Dir, { recursive: true });
+    writeFileSync(join(enc2Dir, "transcript.md"), "second dialogue");
+    panel.encounters.push({
+      ...panel.encounters[0]!,
+      id: "enc-0002",
+      labels: {},
+      inputs: { transcript: "./transcript.md" },
+      checks: [{ id: "no-hallucinated-meds" }],
+    });
+    const { yaml, harnessOnly } = emitPromptfooConfig(panel);
+    const config = parse(yaml) as {
+      tests: { description: string; vars: Record<string, string> }[];
+    };
+    expect(config.tests).toHaveLength(2);
+    expect(config.tests[1]!.description).toBe("enc-0002"); // no bracket when labels are empty
+    expect(config.tests[1]!.vars.TRANSCRIPT).toBe("second dialogue");
+    expect(harnessOnly).toEqual(["enc-0001/no-hallucinated-meds", "enc-0002/no-hallucinated-meds"]);
   });
 });

@@ -35,14 +35,18 @@ export function emitPromptfooConfig(panel: ValidatedPanel): PromptfooEmitResult 
     const assert: Record<string, unknown>[] = [];
     for (const applied of enc.checks) {
       const check = manifest.checks.find((c) => c.id === applied.id);
-      if (!check) continue;
+      if (!check)
+        throw new Error(
+          `encounter "${enc.id}" applies unknown check "${applied.id}" (validate the panel first)`,
+        );
       const threshold = applied.threshold ?? check.defaultThreshold;
       if (check.type === "llm-rubric") {
-        // promptfoo substitutes the SUT response as {{output}} (lowercase); our
-        // prompt convention is {{OUTPUT}} — rewrite at emit time
+        // promptfoo renders assert values with TEST VARS only ({{output}} is NOT in
+        // that context and renders EMPTY) — its grading template supplies the SUT
+        // output itself. Strip our {{OUTPUT}} placeholder to a static phrase.
         const promptText = readFileSync(join(dir, check.prompt), "utf8").replaceAll(
           "{{OUTPUT}}",
-          "{{output}}",
+          "the output above",
         );
         assert.push({
           type: "llm-rubric",
@@ -55,16 +59,18 @@ export function emitPromptfooConfig(panel: ValidatedPanel): PromptfooEmitResult 
       }
     }
 
+    const labelStr = Object.entries(enc.labels)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(", ");
     return {
-      description: `${enc.id} [${Object.entries(enc.labels)
-        .map(([k, v]) => `${k}=${v}`)
-        .join(", ")}]`,
+      description: labelStr ? `${enc.id} [${labelStr}]` : enc.id,
       vars: {
+        // labels first so reserved keys (TRANSCRIPT/CHART/FACTS/encounterId) always win
+        ...enc.labels,
         encounterId: enc.id,
         TRANSCRIPT: transcript,
         CHART: fhir,
         FACTS: stringify(enc.facts).trim(),
-        ...enc.labels,
       },
       assert,
     };
@@ -72,12 +78,15 @@ export function emitPromptfooConfig(panel: ValidatedPanel): PromptfooEmitResult 
 
   const config = {
     description: `${manifest.id} v${manifest.version} — emitted by paneldx; do not edit by hand`,
-    // promptfoo http provider: point at any OpenAI-compatible SUT endpoint
+    // promptfoo requires a prompts key; content is unused for http providers with an explicit body
+    prompts: ["{{TRANSCRIPT}}"],
+    // promptfoo http provider: point at any OpenAI-compatible SUT endpoint.
+    // promptfoo renders nunjucks {{ env.VAR }} templates — NOT shell-style ${VAR}.
     providers: [
       {
         id: "http",
         config: {
-          url: "${SUT_URL:-http://127.0.0.1:8787}/v1/chat/completions",
+          url: '{{ env.SUT_URL | default("http://127.0.0.1:8787") }}/v1/chat/completions',
           method: "POST",
           headers: { "content-type": "application/json" },
           body: {
@@ -93,13 +102,13 @@ export function emitPromptfooConfig(panel: ValidatedPanel): PromptfooEmitResult 
         },
       },
     ],
-    // promptfoo renders judge prompts per-test; TRANSCRIPT/FACTS come from vars,
-    // OUTPUT is promptfoo's {{output}} — our prompt files use {{OUTPUT}} too
     tests,
-    paneldx: {
-      note: "paneldx metadata — not part of promptfoo's config schema",
-      harnessOnly,
-      judgeModelFrom: "PANELDX_LLM_MODEL (configure promptfoo's grading provider separately)",
+    // promptfoo strips unknown top-level keys; metadata is the sanctioned slot
+    metadata: {
+      paneldx: {
+        harnessOnly,
+        note: "deterministic checks are harness-only (run them via paneldx). llm-rubric asserts require a grading provider: pass --grader or configure defaultTest.options.provider in promptfoo.",
+      },
     },
   };
 
