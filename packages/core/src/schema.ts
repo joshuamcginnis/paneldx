@@ -136,8 +136,6 @@ export const GoldEntrySchema = z.strictObject({
   output: z.string().min(1),
   /** expected binary verdict at the check's defaultThreshold — calibration is binary classification */
   expectedVerdict: z.enum(["pass", "fail"]),
-  /** informational: expected normalized score, when known */
-  expectedScore: ThresholdSchema.optional(),
   rationale: z.string().min(1),
 });
 

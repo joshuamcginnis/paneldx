@@ -289,6 +289,7 @@ export function validatePanel(
   const goldDir = join(panelDir, "gold");
   if (existsSync(goldDir)) {
     const encounterIds = new Set(encounters.map((e) => e.id));
+    const seenGoldChecks = new Set<string>();
     for (const file of readdirSync(goldDir).toSorted()) {
       if (!file.endsWith(".yaml")) continue; // skips the samples/ dir and non-yaml files
       const goldPath = join(goldDir, file);
@@ -297,6 +298,26 @@ export function validatePanel(
       diagnostics.push(...structural(goldPath, parsed));
       if (!parsed.success) continue;
       const gold = parsed.data;
+      if (seenGoldChecks.has(gold.checkId)) {
+        diagnostics.push(
+          err({
+            file: goldPath,
+            code: "duplicate-gold-check",
+            message: `second gold set for check "${gold.checkId}" — one file per check`,
+          }),
+        );
+      }
+      seenGoldChecks.add(gold.checkId);
+      if (file !== `${gold.checkId}.yaml`) {
+        diagnostics.push(
+          warn({
+            file: goldPath,
+            code: "gold-filename-mismatch",
+            message: `convention: gold file should be named "${gold.checkId}.yaml"`,
+          }),
+        );
+      }
+      const seenEntryIds = new Set<string>();
       const check = checkById.get(gold.checkId);
       if (!check) {
         diagnostics.push(
@@ -316,6 +337,16 @@ export function validatePanel(
         );
       }
       for (const entry of gold.entries) {
+        if (seenEntryIds.has(entry.id)) {
+          diagnostics.push(
+            err({
+              file: goldPath,
+              code: "duplicate-gold-entry",
+              message: `gold entry "${entry.id}" defined twice`,
+            }),
+          );
+        }
+        seenEntryIds.add(entry.id);
         if (!encounterIds.has(entry.encounterId)) {
           diagnostics.push(
             err({

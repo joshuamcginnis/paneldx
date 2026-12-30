@@ -3,10 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { CheckRecord, RunRecord, ValidatedPanel } from "@paneldx/core";
-import { stringify } from "yaml";
 
 import { runDeterministicCheck } from "./checks/index.ts";
-import { runRubricCheck } from "./rubric/rubric.ts";
+import { readEncounterInputs, rubricVars, runRubricCheck } from "./rubric/rubric.ts";
 import { LlmError, type LlmClient } from "./types.ts";
 
 /**
@@ -36,10 +35,6 @@ export type RunOutput = {
   run: RunRecord;
   checks: CheckRecord[];
 };
-
-function readInput(encDir: string, rel: string | undefined): string {
-  return rel ? readFileSync(join(encDir, rel), "utf8").trim() : "";
-}
 
 function buildSutInput(transcript: string, fhir: string): string {
   const parts = [`VISIT TRANSCRIPT:\n${transcript}`];
@@ -115,9 +110,8 @@ export async function runPanel(panel: ValidatedPanel, opts: RunOptions): Promise
   let errors = 0;
   for (const enc of panel.encounters) {
     const encDir = join(dir, "encounters", enc.id);
-    const transcript = readInput(encDir, enc.inputs.transcript);
-    const fhir = readInput(encDir, enc.inputs.fhir);
-    const reference = readInput(encDir, enc.inputs.reference);
+    const inputs = readEncounterInputs(encDir, enc.inputs);
+    const { transcript, fhir } = inputs;
     const base = {
       type: "check" as const,
       runId,
@@ -181,13 +175,7 @@ export async function runPanel(panel: ValidatedPanel, opts: RunOptions): Promise
         const result = await runRubricCheck(opts.llm.client, {
           checkId: check.id,
           promptTemplate: promptTemplates.get(check.id) ?? "",
-          vars: {
-            TRANSCRIPT: transcript,
-            FACTS: stringify(enc.facts).trim(),
-            OUTPUT: output,
-            REFERENCE: reference,
-            CHART: fhir,
-          },
+          vars: rubricVars(inputs, enc.facts, output),
           ...(check.scoreRange !== undefined ? { scoreRange: check.scoreRange } : {}),
           model: opts.llm.model,
           ...(opts.llm.temperature !== undefined ? { temperature: opts.llm.temperature } : {}),

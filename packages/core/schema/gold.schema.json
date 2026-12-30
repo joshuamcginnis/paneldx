@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "checkId": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "entries": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "encounterId": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expectedVerdict": {
+            "type": "string",
+            "enum": ["pass", "fail"]
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["id", "encounterId", "output", "expectedVerdict", "rationale"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["checkId", "entries"],
+  "additionalProperties": false
+}

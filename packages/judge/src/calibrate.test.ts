@@ -159,12 +159,82 @@ describe("runCalibration", () => {
         tn: 4,
         precision: null,
         recall: null,
+        costUsd: null,
         entries: [],
       }),
     ).toEqual({
       precision: null,
       recall: null,
     });
+  });
+
+  it("scores a judge that misses a real pass with recall < 1 (FN path)", async () => {
+    const failingJudge: LlmClient = {
+      async complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>> {
+        return {
+          value: { score: 0, rationale: "fails all" } as T,
+          raw: "{}",
+          usage: null,
+          model: req.model,
+          costUsd: null,
+        };
+      },
+    };
+    const results = await runCalibration(makePanelWithGold(), { client: failingJudge, model: "j" });
+    const cal = results[0]!;
+    expect(cal).toMatchObject({ tp: 0, fp: 0, fn: 2, tn: 2 });
+    expect(cal.precision).toBeNull(); // tp+fp = 0
+    expect(cal.recall).toBe(0);
+  });
+
+  it("honors the check's scoreRange when computing verdicts ([1,5] → 0.75 threshold repro)", async () => {
+    const panel = makePanelWithGold();
+    const rubric = panel.manifest.checks[0] as Extract<
+      ValidatedPanel["manifest"]["checks"][number],
+      { type: "llm-rubric" }
+    >;
+    panel.manifest = {
+      ...panel.manifest,
+      checks: [{ ...rubric, scoreRange: [1, 5], defaultThreshold: 0.75 }],
+    };
+    // raw 4/5 → normalized 0.75 → passes at 0.75; raw 1/5 → 0 → fails
+    const judge: LlmClient = {
+      async complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>> {
+        const content = req.messages.map((m) => m.content).join("\n");
+        const score = content.includes("reference note") && !content.includes("bad note") ? 4 : 1;
+        return {
+          value: { score, rationale: "ok" } as T,
+          raw: "{}",
+          usage: null,
+          model: req.model,
+          costUsd: null,
+        };
+      },
+    };
+    const results = await runCalibration(panel, { client: judge, model: "j" });
+    expect(results[0]).toMatchObject({ tp: 2, fp: 0, fn: 0, tn: 2, precision: 1, recall: 1 });
+  });
+
+  it("ignores per-encounter threshold overrides (calibration uses defaultThreshold)", async () => {
+    const panel = makePanelWithGold();
+    // encounter overrides the check to 1.0 — calibration must still use 0.8
+    panel.encounters[0]!.checks = [{ id: "some-rubric", threshold: 1.0 }];
+    const judge: LlmClient = {
+      async complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>> {
+        const content = req.messages.map((m) => m.content).join("\n");
+        const score = content.includes("reference note") && !content.includes("bad note") ? 0.9 : 0;
+        return {
+          value: { score, rationale: "ok" } as T,
+          raw: "{}",
+          usage: null,
+          model: req.model,
+          costUsd: null,
+        };
+      },
+    };
+    const results = await runCalibration(panel, { client: judge, model: "j" });
+    // 0.9 >= 0.8 default → pass; would be fail if the 1.0 override were (wrongly) used
+    expect(results[0]).toMatchObject({ tp: 2, fn: 0, precision: 1, recall: 1 });
   });
 
   it("returns [] when the panel has no gold dir", async () => {

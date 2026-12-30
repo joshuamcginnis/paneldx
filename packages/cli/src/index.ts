@@ -37,6 +37,10 @@ function defaultTaxonomyPath(panelDir: string): string {
   return resolve(join(panelDir, "../../taxonomy.yaml"));
 }
 
+function fmtRatio(v: number | null): string {
+  return v === null ? "n/a" : v.toFixed(2);
+}
+
 function printDryRunPlan(panel: ValidatedPanel): void {
   const { manifest } = panel;
   const judge =
@@ -225,15 +229,16 @@ export function buildProgram(): Command {
         return;
       }
       for (const cal of results) {
-        const fmt = (v: number | null) => (v === null ? "n/a" : v.toFixed(2));
         console.log(
-          `\n${cal.checkId} (n=${cal.n})  precision ${fmt(cal.precision)}  recall ${fmt(cal.recall)}`,
+          `\n${cal.checkId} (n=${cal.n})  precision ${fmtRatio(cal.precision)}  recall ${fmtRatio(cal.recall)}` +
+            (cal.costUsd === null ? "" : `  judge cost $${cal.costUsd.toFixed(6)}`),
         );
         for (const entry of cal.entries) {
           const mark = entry.correct ? "✓" : "✗";
           console.log(
             `  ${mark} ${entry.id}  expected ${entry.expectedVerdict} / judge ${entry.judgeVerdict} (score ${entry.judgeScore.toFixed(2)})`,
           );
+          if (!entry.correct) console.log(`    rationale: ${entry.detail}`);
         }
         if (cal.n < 10) console.log("  note: n < 10 — indicative only, not statistical evidence");
       }

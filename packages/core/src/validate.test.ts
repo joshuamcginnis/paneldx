@@ -215,6 +215,57 @@ describe("validatePanel", () => {
     expect(validatePanel(panelDir, { taxonomyPath }).diagnostics).toEqual([]);
   });
 
+  it("flags gold duplicates and filename convention", () => {
+    const { panelDir, taxonomyPath } = makeFixture();
+    mkdirSync(join(panelDir, "gold"), { recursive: true });
+    const gold = {
+      checkId: "some-rubric",
+      entries: [
+        {
+          id: "g1",
+          encounterId: "enc-0001",
+          output: "encounters/enc-0001/transcript.md",
+          expectedVerdict: "pass",
+          rationale: "r",
+        },
+        {
+          id: "g1",
+          encounterId: "enc-0001",
+          output: "encounters/enc-0001/transcript.md",
+          expectedVerdict: "fail",
+          rationale: "r",
+        },
+      ],
+    };
+    writeFileSync(join(panelDir, "gold", "some-rubric.yaml"), stringify(gold));
+    writeFileSync(join(panelDir, "gold", "other-name.yaml"), stringify(gold));
+    const found = codes(panelDir, taxonomyPath);
+    expect(found).toContain("duplicate-gold-check");
+    expect(found).toContain("duplicate-gold-entry");
+    expect(found).toContain("gold-filename-mismatch");
+  });
+
+  it("flags gold outputs escaping the panel", () => {
+    const { panelDir, taxonomyPath } = makeFixture();
+    mkdirSync(join(panelDir, "gold"), { recursive: true });
+    writeFileSync(
+      join(panelDir, "gold", "some-rubric.yaml"),
+      stringify({
+        checkId: "some-rubric",
+        entries: [
+          {
+            id: "g1",
+            encounterId: "enc-0001",
+            output: "../../outside.md",
+            expectedVerdict: "pass",
+            rationale: "r",
+          },
+        ],
+      }),
+    );
+    expect(codes(panelDir, taxonomyPath)).toContain("path-escapes-panel");
+  });
+
   it("flags duplicate check ids", () => {
     const { panelDir, taxonomyPath } = makeFixture({
       manifest: { ...VALID_MANIFEST, checks: [VALID_MANIFEST.checks[0], VALID_MANIFEST.checks[0]] },

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { CheckRecordSchema, RunRecordSchema } from "./results.ts";
-import { EncounterSchema, PanelManifestSchema, TaxonomySchema } from "./schema.ts";
+import { EncounterSchema, GoldSetSchema, PanelManifestSchema, TaxonomySchema } from "./schema.ts";
 
 /** Drift guard: committed JSON Schemas must match the zod source of truth. */
 const SCHEMA_DIR = join(import.meta.dirname, "../schema");
@@ -16,6 +16,7 @@ const targets = {
   "encounter.schema.json": EncounterSchema,
   "results-run.schema.json": RunRecordSchema,
   "results-check.schema.json": CheckRecordSchema,
+  "gold.schema.json": GoldSetSchema,
 } as const;
 
 describe("emitted JSON Schemas", () => {

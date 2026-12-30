@@ -2,9 +2,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { GoldSetSchema, type ValidatedPanel } from "@paneldx/core";
-import { parse, stringify } from "yaml";
+import { parse } from "yaml";
 
-import { runRubricCheck } from "./rubric/rubric.ts";
+import { readEncounterInputs, rubricVars, runRubricCheck } from "./rubric/rubric.ts";
 import type { LlmClient } from "./types.ts";
 
 /**
@@ -36,6 +36,8 @@ export type CheckCalibration = {
   precision: number | null;
   /** null when tp+fn = 0 */
   recall: number | null;
+  /** judge spend across this check's gold entries; null when unpriced */
+  costUsd: number | null;
   entries: CalibrationEntryResult[];
 };
 
@@ -72,7 +74,10 @@ export async function runCalibration(
   for (const file of files.toSorted()) {
     const gold = GoldSetSchema.parse(parse(readFileSync(join(goldDir, file), "utf8")));
     const check = panel.manifest.checks.find((c) => c.id === gold.checkId);
-    if (!check || check.type !== "llm-rubric") continue; // validate reports these; skip here
+    if (!check || check.type !== "llm-rubric")
+      throw new Error(
+        `gold set "${file}" targets unknown or non-rubric check "${gold.checkId}" (run validate)`,
+      );
     const promptTemplate = readFileSync(join(panel.dir, check.prompt), "utf8");
 
     const calibration: CheckCalibration = {
@@ -84,38 +89,35 @@ export async function runCalibration(
       tn: 0,
       precision: null,
       recall: null,
+      costUsd: null,
       entries: [],
     };
 
     for (const entry of gold.entries) {
+      // ValidatedPanel guarantees the encounter/check exist — no dead guards here
       const encounter = panel.encounters.find((e) => e.id === entry.encounterId);
-      if (!encounter) continue; // validate reports this
-      const encDir = join(panel.dir, "encounters", encounter.id);
-      const transcript = readFileSync(join(encDir, encounter.inputs.transcript), "utf8").trim();
-      const fhir = encounter.inputs.fhir
-        ? readFileSync(join(encDir, encounter.inputs.fhir), "utf8").trim()
-        : "";
-      const reference = encounter.inputs.reference
-        ? readFileSync(join(encDir, encounter.inputs.reference), "utf8").trim()
-        : "";
+      if (!encounter)
+        throw new Error(
+          `gold entry "${entry.id}" references unknown encounter "${entry.encounterId}" (run validate)`,
+        );
+      const inputs = readEncounterInputs(
+        join(panel.dir, "encounters", encounter.id),
+        encounter.inputs,
+      );
       const output = readFileSync(join(panel.dir, entry.output), "utf8").trim();
 
       const result = await runRubricCheck(opts.client, {
         checkId: check.id,
         promptTemplate,
-        vars: {
-          TRANSCRIPT: transcript,
-          FACTS: stringify(encounter.facts).trim(),
-          OUTPUT: output,
-          REFERENCE: reference,
-          CHART: fhir,
-        },
+        vars: rubricVars(inputs, encounter.facts, output),
         ...(check.scoreRange !== undefined ? { scoreRange: check.scoreRange } : {}),
         model: opts.model,
         ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
         ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
       });
 
+      if (result.costUsd !== null)
+        calibration.costUsd = (calibration.costUsd ?? 0) + result.costUsd;
       const judgeVerdict = result.score >= check.defaultThreshold ? "pass" : "fail";
       const correct = judgeVerdict === entry.expectedVerdict;
       if (entry.expectedVerdict === "pass" && judgeVerdict === "pass") calibration.tp += 1;
