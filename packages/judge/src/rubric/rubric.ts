@@ -12,8 +12,7 @@ import type { RubricContext, RubricResult } from "./types.ts";
  * - prompts use {{VAR}} placeholders, substituted verbatim
  * - judge returns JSON { "score": <number in scoreRange>, "rationale": "<one sentence>" }
  * - scoreRange defaults to [0, 1]; normalized = (raw - min) / (max - min), clamped to [0, 1]
- * - `pass` here means a perfect normalized score; threshold evaluation is the
- *   runner's job (DX-9), same semantics as deterministic checks
+ * - no `pass` field: pass/fail is score >= threshold, computed by the runner (DX-9)
  */
 
 const JUDGE_OUTPUT_SCHEMA = z.object({
@@ -53,7 +52,6 @@ export async function runRubricCheck(client: LlmClient, ctx: RubricContext): Pro
   return {
     checkId: ctx.checkId,
     score: normalized,
-    pass: normalized === 1,
     detail: result.value.rationale,
     rationale: result.value.rationale,
     rawScore: result.value.score,

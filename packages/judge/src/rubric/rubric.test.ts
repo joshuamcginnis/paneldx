@@ -66,7 +66,6 @@ describe("runRubricCheck", () => {
     const result = await runRubricCheck(client, ctx({ scoreRange: [1, 5] }));
 
     expect(result.score).toBe(1);
-    expect(result.pass).toBe(true);
     expect(result.rationale).toBe("all triggers captured");
     expect(result.rawScore).toBe(5);
     expect(result.costUsd).toBe(0.000027);
@@ -77,11 +76,10 @@ describe("runRubricCheck", () => {
     expect(content).not.toContain("{{TRANSCRIPT}}");
   });
 
-  it("mid-range scores normalize and do not count as pass", async () => {
+  it("mid-range scores normalize to the 0..1 domain", async () => {
     const client = mockClient({ score: 3, rationale: "partial" });
     const result = await runRubricCheck(client, ctx({ scoreRange: [1, 5] }));
     expect(result.score).toBeCloseTo(0.5);
-    expect(result.pass).toBe(false);
   });
 
   it("defaults scoreRange to [0,1]", async () => {
