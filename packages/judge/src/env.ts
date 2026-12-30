@@ -15,7 +15,7 @@ function required(name: string): string {
 }
 
 function optionalPrice(name: string): number | undefined {
-  const value = process.env[name];
+  const value = process.env[name]?.trim();
   if (value === undefined || value === "") return undefined;
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 0)

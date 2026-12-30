@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { llmConfigFromEnv } from "./env.ts";
 
@@ -12,11 +12,12 @@ const VARS = [
 
 const saved: Record<string, string | undefined> = {};
 
+beforeAll(() => {
+  for (const v of VARS) saved[v] = process.env[v];
+});
+
 function setEnv(overrides: Record<string, string | undefined>) {
-  for (const v of VARS) {
-    saved[v] = process.env[v];
-    delete process.env[v];
-  }
+  for (const v of VARS) delete process.env[v];
   Object.assign(process.env, overrides);
 }
 
