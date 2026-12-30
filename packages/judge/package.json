@@ -1,0 +1,23 @@
+{
+  "name": "@paneldx/judge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "paneldx judge: LLM client (OpenAI-compatible), deterministic checks, rubric checks",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "^2.0.0",
+    "ai": "^6.0.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  }
+}
