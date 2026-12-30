@@ -46,8 +46,9 @@ pnpm paneldx run panels/clinical-notes --sut http://127.0.0.1:8787
 kill %1                                              # stop the demo SUT when done
 ```
 
-`--sut` is **required** for live runs — there is no env fallback or default. (`SUT_URL`
-appears only in the promptfoo config from `paneldx emit`, not in the runner.)
+`--sut` defaults to the demo-sut address (`http://127.0.0.1:8787`) with a printed note;
+pass it explicitly for your own system. (`SUT_URL` appears only in the promptfoo config
+from `paneldx emit`, not in the runner.)
 
 Every check result lands in `.paneldx/results.jsonl` with score, threshold, pass/fail, and
 — for rubric checks, when the endpoint reports them — judge detail, token usage, and cost

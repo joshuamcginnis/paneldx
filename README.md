@@ -47,11 +47,11 @@ drafts notes via your `PANELDX_LLM_*` endpoint):
 cp .env.example .env   # PANELDX_LLM_API_KEY / BASE_URL / MODEL — any provider you choose
 
 node examples/demo-sut/src/index.ts &        # http://127.0.0.1:8787 (kill %1 when done)
-pnpm paneldx run panels/clinical-notes --sut http://127.0.0.1:8787
+pnpm paneldx run panels/clinical-notes       # --sut defaults to the demo address (noted)
 
 # bless the first run as the baseline, then gate any later run against it
 cp .paneldx/results.jsonl .paneldx/baseline.jsonl
-pnpm paneldx gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl
+pnpm paneldx gate                            # flags default to the .paneldx layout
 ```
 
 Gate output looks like (a degraded SUT — `--degrade medication` — real output trimmed):
