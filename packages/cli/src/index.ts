@@ -293,7 +293,8 @@ export function buildProgram(): Command {
             return parseJsonl(readFileSync(resolve(path), "utf8"));
           } catch (e) {
             throw new CliError(
-              `cannot read results at ${path}: ${e instanceof Error ? e.message : String(e)}`,
+              `cannot read results at ${path}: ${e instanceof Error ? e.message : String(e)} ` +
+                "(run `paneldx run` first, or pass --baseline/--candidate)",
               2,
             );
           }

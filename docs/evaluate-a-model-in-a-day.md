@@ -71,7 +71,8 @@ POST {SUT_URL}/v1/chat/completions
 
 - Errors map by status: 429/5xx are retried, 401/403 fail fast.
 - The `model` field is a fixed placeholder; route however you like.
-- `SUT_URL` env or `--sut` flag overrides the default `http://127.0.0.1:8787`.
+- `--sut` overrides the default `http://127.0.0.1:8787` (`SUT_URL` applies only to the
+  promptfoo config from `paneldx emit`).
 
 If your system isn't HTTP-shaped, write a thin adapter (the demo SUT is ~300 lines) or export
 panel inputs with `paneldx emit promptfoo panels/clinical-notes` and run them through your

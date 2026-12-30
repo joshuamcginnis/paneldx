@@ -96,9 +96,17 @@ describe("paneldx run", () => {
   it("defaults --sut to the demo address and notes it", async () => {
     const { panelDir } = makePanel();
     // no --sut: proceeds against the default (never a code-2 usage error); whether the
-    // run then succeeds or fails depends on the environment, so assert the note + not-2
+    // run then succeeds or fails depends on the environment, so assert the note + not-2.
+    // --out keeps a live demo-sut from writing results into the repo.
     try {
-      await buildProgram().parseAsync(["node", "paneldx", "run", panelDir]);
+      await buildProgram().parseAsync([
+        "node",
+        "paneldx",
+        "run",
+        panelDir,
+        "--out",
+        join(tmpdir(), "paneldx-test-results.jsonl"),
+      ]);
     } catch (e) {
       expect((e as CliError).code ?? 1).not.toBe(2);
     }
@@ -217,11 +225,17 @@ describe("paneldx run — env and entrypoint", () => {
     }
   });
 
-  it("entrypoint defaults --sut with a note, then fails cleanly on missing LLM env (no stack trace)", () => {
+  it("entrypoint defaults --sut with a note; never a usage error; no stack trace", () => {
     const { panelDir } = makePanel();
     const result = spawnSync(
       process.execPath,
-      [join(import.meta.dirname, "index.ts"), "run", panelDir],
+      [
+        join(import.meta.dirname, "index.ts"),
+        "run",
+        panelDir,
+        "--out",
+        join(tmpdir(), "paneldx-test-results.jsonl"),
+      ],
       {
         cwd: tmpdir(), // no .env here
         env: { PATH: process.env.PATH ?? "" },
@@ -229,10 +243,10 @@ describe("paneldx run — env and entrypoint", () => {
         timeout: 60_000,
       },
     );
-    expect(result.status).toBe(1);
+    // environment-independent: a live demo-sut on :8787 makes the run succeed,
+    // otherwise it fails at the SUT connect — either way it's not a usage error
+    expect(result.status).not.toBe(2);
     expect(result.stdout).toContain("no --sut given; using http://127.0.0.1:8787");
-    // deterministic fixture panel: no LLM env needed; fails at the SUT connect instead
-    expect(result.stderr).toContain("encounter(s) errored");
     expect(result.stderr).not.toMatch(/\n\s+at \S+/); // no stack frames
   });
 });

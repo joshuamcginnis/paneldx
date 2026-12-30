@@ -16,15 +16,11 @@ export const bold = wrap("1");
 export const dim = wrap("2");
 export const red = wrap("31");
 export const green = wrap("32");
-export const yellow = wrap("33");
-export const cyan = wrap("36");
 
 export const sym = {
   pass: enabled ? "✓" : "PASS",
   fail: enabled ? "✗" : "FAIL",
-  warn: enabled ? "⚠" : "WARN",
-  arrow: "→",
-  dot: "·",
+  arrow: enabled ? "→" : "->",
 } as const;
 
 export const passMark = (ok: boolean): string => (ok ? green(sym.pass) : red(sym.fail));
@@ -52,13 +48,4 @@ export function columns(rows: string[][], gap = 2): string[] {
       .join(" ".repeat(gap))
       .trimEnd(),
   );
-}
-
-export function section(title: string): void {
-  console.log(`\n${bold(title)}`);
-}
-
-/** key/value line with a dim key */
-export function kv(key: string, value: string): string {
-  return `${dim(key)} ${value}`;
 }
