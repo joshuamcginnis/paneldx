@@ -11,9 +11,10 @@ export type DeterministicContext = {
 
 export type CheckResult = {
   checkId: string;
-  /** 0..1; deterministic checks are usually binary (0 or 1), 0.5 = indeterminate */
+  /** 0..1; deterministic checks are usually binary (0 or 1), 0.5 = indeterminate.
+   *  There is deliberately no `pass` field: pass/fail is `score >= threshold`,
+   *  computed by the runner against the resolved threshold (single source of truth). */
   score: number;
-  pass: boolean;
   /** human-readable explanation, shown in reports */
   detail: string;
 };

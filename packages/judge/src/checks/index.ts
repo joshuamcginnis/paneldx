@@ -13,5 +13,7 @@ export const deterministicChecks: Record<DeterministicKind, DeterministicCheckFn
 };
 
 export function runDeterministicCheck(ctx: DeterministicContext): CheckResult {
-  return deterministicChecks[ctx.kind](ctx);
+  const fn = deterministicChecks[ctx.kind];
+  if (!fn) throw new Error(`unknown deterministic check kind: "${ctx.kind}"`);
+  return fn(ctx);
 }
