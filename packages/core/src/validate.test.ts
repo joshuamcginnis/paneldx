@@ -139,6 +139,16 @@ describe("validatePanel", () => {
     expect(codes(panelDir, taxonomyPath)).toContain("missing-facts");
   });
 
+  it("flags a check applied twice within one encounter", () => {
+    const { panelDir, taxonomyPath } = makeFixture({
+      encounter: {
+        ...VALID_ENCOUNTER,
+        checks: [{ id: "no-hallucinated-meds" }, { id: "no-hallucinated-meds" }],
+      },
+    });
+    expect(codes(panelDir, taxonomyPath)).toContain("duplicate-check-application");
+  });
+
   it("flags duplicate check ids", () => {
     const { panelDir, taxonomyPath } = makeFixture({
       manifest: { ...VALID_MANIFEST, checks: [VALID_MANIFEST.checks[0], VALID_MANIFEST.checks[0]] },

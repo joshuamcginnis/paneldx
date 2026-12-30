@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
+import { CheckRecordSchema, RunRecordSchema } from "../src/results.ts";
 import { EncounterSchema, PanelManifestSchema, TaxonomySchema } from "../src/schema.ts";
 
 const outDir = join(dirname(fileURLToPath(import.meta.url)), "../schema");
@@ -14,6 +15,8 @@ const targets = {
   "taxonomy.schema.json": TaxonomySchema,
   "panel.schema.json": PanelManifestSchema,
   "encounter.schema.json": EncounterSchema,
+  "results-run.schema.json": RunRecordSchema,
+  "results-check.schema.json": CheckRecordSchema,
 } as const;
 
 for (const [file, schema] of Object.entries(targets)) {

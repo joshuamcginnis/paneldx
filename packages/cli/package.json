@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@paneldx/core": "workspace:*",
+    "@paneldx/judge": "workspace:*",
     "commander": "^14.0.0"
   },
   "devDependencies": {

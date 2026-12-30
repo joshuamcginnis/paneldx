@@ -243,7 +243,18 @@ export function validatePanel(
           );
         }
       }
+      const appliedIds = new Set<string>();
       for (const applied of enc.checks) {
+        if (appliedIds.has(applied.id)) {
+          diagnostics.push(
+            err({
+              file: encPath,
+              code: "duplicate-check-application",
+              message: `encounter applies check "${applied.id}" more than once`,
+            }),
+          );
+        }
+        appliedIds.add(applied.id);
         const check = checkById.get(applied.id);
         if (!check) {
           diagnostics.push(

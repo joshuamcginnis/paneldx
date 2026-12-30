@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 /** paneldx CLI. Usage: node packages/cli/src/index.ts <command> [args] */
-import { realpathSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { formatDiagnostics, hasErrors, validatePanel, type ValidatedPanel } from "@paneldx/core";
+import {
+  formatDiagnostics,
+  hasErrors,
+  toJsonl,
+  validatePanel,
+  type ValidatedPanel,
+} from "@paneldx/core";
 import { Command } from "commander";
 
 export class CliError extends Error {
@@ -59,7 +65,7 @@ function printDryRunPlan(panel: ValidatedPanel): void {
     }
   }
   console.log(`\nexecutions: ${total} (${total - rubric} deterministic, ${rubric} llm-rubric)`);
-  console.log("dry run — no LLM calls made; live runs land with DX-9 (issue #9)");
+  console.log("dry run — no LLM calls made");
 }
 
 export function buildProgram(): Command {
@@ -108,13 +114,79 @@ export function buildProgram(): Command {
       "path to taxonomy.yaml (default: ../../taxonomy.yaml from the panel)",
     )
     .option("--dry-run", "print the execution plan without making LLM calls")
-    .action((panelDir: string, opts: { taxonomy?: string; dryRun?: boolean }) => {
-      if (!opts.dryRun)
-        throw new CliError("live execution is not implemented yet (issue #9) — use --dry-run", 2);
-      const dir = resolve(panelDir);
-      const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
-      printDryRunPlan(panel);
-    });
+    .option(
+      "--sut <url>",
+      "base URL of the SUT's OpenAI-compatible endpoint (e.g. http://127.0.0.1:8787)",
+    )
+    .option("--out <path>", "results.jsonl output path (default: .paneldx/results.jsonl)")
+    .option("--timeout <ms>", "per-call timeout for SUT/judge calls in ms (default 60000)")
+    .action(
+      async (
+        panelDir: string,
+        opts: { taxonomy?: string; dryRun?: boolean; sut?: string; out?: string; timeout?: string },
+      ) => {
+        const dir = resolve(panelDir);
+        const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
+        if (opts.dryRun) {
+          printDryRunPlan(panel);
+          return;
+        }
+        if (!opts.sut) throw new CliError("live runs require --sut <url> (or use --dry-run)", 2);
+
+        const { createAiSdkClient, llmConfigFromEnv, runPanel } = await import("@paneldx/judge");
+        const hasRubric = panel.manifest.checks.some((c) => c.type === "llm-rubric");
+        let llm:
+          | { client: ReturnType<typeof createAiSdkClient>; model: string; temperature?: number }
+          | undefined;
+        if (hasRubric) {
+          let env;
+          try {
+            env = llmConfigFromEnv(panel.manifest.defaults?.judgeModel);
+          } catch (e) {
+            throw new CliError(e instanceof Error ? e.message : String(e));
+          }
+          llm = {
+            client: createAiSdkClient({
+              apiKey: env.apiKey,
+              baseURL: env.baseURL,
+              prices: env.prices,
+            }),
+            model: env.model,
+            temperature: panel.manifest.defaults?.judgeTemperature ?? 0,
+          };
+        }
+
+        const timeoutMs = opts.timeout ? Number(opts.timeout) : 60_000;
+        if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
+          throw new CliError(`invalid --timeout: "${opts.timeout}"`, 2);
+        const signal = AbortSignal.timeout(timeoutMs);
+
+        const outPath = resolve(opts.out ?? ".paneldx/results.jsonl");
+        const { run, checks } = await runPanel(panel, {
+          sutUrl: opts.sut,
+          signal,
+          ...(llm !== undefined ? { llm } : {}),
+        });
+        mkdirSync(dirname(outPath), { recursive: true });
+        writeFileSync(outPath, toJsonl([run, ...checks]));
+
+        for (const record of checks) {
+          const mark = record.pass ? "✓" : "✗";
+          console.log(
+            `${mark} ${record.encounterId} ${record.checkId}  score ${record.score.toFixed(2)} / threshold ${record.threshold.toFixed(2)}  ${record.detail}`,
+          );
+        }
+        const cost = run.totals.costUsd;
+        console.log(
+          `\n${run.totals.passed}/${run.totals.checks} checks passed across ${run.totals.encounters} encounter(s)` +
+            (run.totals.errors > 0 ? ` — ${run.totals.errors} encounter(s) errored` : "") +
+            (cost === null ? "" : ` — judge cost $${cost.toFixed(6)}`),
+        );
+        console.log(`results: ${outPath}`);
+        if (run.totals.errors > 0)
+          throw new CliError(`${run.totals.errors} encounter(s) errored — run incomplete`);
+      },
+    );
 
   for (const cmd of ["generate", "cases", "gate"] as const) {
     program
@@ -136,7 +208,7 @@ if (invokedAs === fileURLToPath(import.meta.url)) {
     // no .env — fine
   }
   try {
-    buildProgram().parse();
+    await buildProgram().parseAsync();
   } catch (e) {
     if (e instanceof CliError) {
       console.error(e.message);

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { CheckRecordSchema, RunRecordSchema } from "./results.ts";
 import { EncounterSchema, PanelManifestSchema, TaxonomySchema } from "./schema.ts";
 
 /** Drift guard: committed JSON Schemas must match the zod source of truth. */
@@ -13,6 +14,8 @@ const targets = {
   "taxonomy.schema.json": TaxonomySchema,
   "panel.schema.json": PanelManifestSchema,
   "encounter.schema.json": EncounterSchema,
+  "results-run.schema.json": RunRecordSchema,
+  "results-check.schema.json": CheckRecordSchema,
 } as const;
 
 describe("emitted JSON Schemas", () => {
