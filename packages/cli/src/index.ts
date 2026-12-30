@@ -23,6 +23,7 @@ import {
 import { Command } from "commander";
 
 import { applyModifiedPanel } from "./apply.ts";
+import { bold, columns, dim, green, passMark, red, sym } from "./out.ts";
 
 export class CliError extends Error {
   readonly code: number;
@@ -120,7 +121,7 @@ export function buildProgram(): Command {
           );
         } else {
           if (diagnostics.length > 0) console.error(formatDiagnostics(diagnostics));
-          if (panel) console.log(`valid: ${panelDir}`);
+          if (panel) console.log(`${green(sym.pass)} ${panelDir} ${dim("valid")}`);
         }
         if (!panel) failures += 1;
       }
@@ -153,7 +154,9 @@ export function buildProgram(): Command {
           printDryRunPlan(panel);
           return;
         }
-        if (!opts.sut) throw new CliError("live runs require --sut <url> (or use --dry-run)", 2);
+        // slim default: the demo-sut address, announced — no silent surprises
+        const sut = opts.sut ?? "http://127.0.0.1:8787";
+        if (!opts.sut) console.log(dim(`no --sut given; using ${sut}`));
 
         const { createAiSdkClient, llmConfigFromEnv, runPanel } = await import("@paneldx/judge");
         const hasRubric = panel.manifest.checks.some((c) => c.type === "llm-rubric");
@@ -185,26 +188,30 @@ export function buildProgram(): Command {
 
         const outPath = resolve(opts.out ?? ".paneldx/results.jsonl");
         const { run, checks } = await runPanel(panel, {
-          sutUrl: opts.sut,
+          sutUrl: sut,
           signal,
           ...(llm !== undefined ? { llm } : {}),
         });
         mkdirSync(dirname(outPath), { recursive: true });
         writeFileSync(outPath, toJsonl([run, ...checks]));
 
-        for (const record of checks) {
-          const mark = record.pass ? "✓" : "✗";
-          console.log(
-            `${mark} ${record.encounterId} ${record.checkId}  score ${record.score.toFixed(2)} / threshold ${record.threshold.toFixed(2)}  ${record.detail}`,
-          );
-        }
+        const rows = checks.map((record) => [
+          passMark(record.pass),
+          record.encounterId,
+          record.checkId,
+          `${record.score.toFixed(2)} ${dim(sym.arrow)} threshold ${record.threshold.toFixed(2)}`,
+          dim(record.detail),
+        ]);
+        for (const line of columns(rows)) console.log(line);
         const cost = run.totals.costUsd;
         console.log(
-          `\n${run.totals.passed}/${run.totals.checks} checks passed across ${run.totals.encounters} encounter(s)` +
-            (run.totals.errors > 0 ? ` — ${run.totals.errors} encounter(s) errored` : "") +
-            (cost === null ? "" : ` — judge cost $${cost.toFixed(6)}`),
+          `\n${bold(`${run.totals.passed}/${run.totals.checks}`)} checks passed across ${run.totals.encounters} encounter(s)` +
+            (run.totals.errors > 0
+              ? ` — ${red(`${run.totals.errors} encounter(s) errored`)}`
+              : "") +
+            (cost === null ? "" : dim(` — judge cost $${cost.toFixed(6)}`)),
         );
-        console.log(`results: ${outPath}`);
+        console.log(dim(`results: ${outPath}`));
         if (run.totals.errors > 0)
           throw new CliError(`${run.totals.errors} encounter(s) errored — run incomplete`);
       },
@@ -265,8 +272,8 @@ export function buildProgram(): Command {
   program
     .command("gate")
     .description("diff a candidate run against a baseline; exit 1 on regressions")
-    .requiredOption("--baseline <path>", "baseline results.jsonl")
-    .requiredOption("--candidate <path>", "candidate results.jsonl")
+    .option("--baseline <path>", "baseline results.jsonl (default: .paneldx/baseline.jsonl)")
+    .option("--candidate <path>", "candidate results.jsonl (default: .paneldx/results.jsonl)")
     .option("--max-drop <0..1>", "also fail on score drops larger than this within passing checks")
     .option(
       "--update-baseline <path>",
@@ -274,8 +281,8 @@ export function buildProgram(): Command {
     )
     .action(
       async (opts: {
-        baseline: string;
-        candidate: string;
+        baseline?: string;
+        candidate?: string;
         maxDrop?: string;
         updateBaseline?: string;
       }) => {
@@ -291,8 +298,11 @@ export function buildProgram(): Command {
             );
           }
         };
-        const baseline = readResults(opts.baseline);
-        const candidate = readResults(opts.candidate);
+        // slim defaults: the standard .paneldx layout
+        const baselinePath = opts.baseline ?? ".paneldx/baseline.jsonl";
+        const candidatePath = opts.candidate ?? ".paneldx/results.jsonl";
+        const baseline = readResults(baselinePath);
+        const candidate = readResults(candidatePath);
 
         let maxDrop: number | undefined;
         if (opts.maxDrop !== undefined) {
@@ -316,7 +326,7 @@ export function buildProgram(): Command {
           const target = resolve(opts.updateBaseline);
           mkdirSync(dirname(target), { recursive: true });
           const tmp = `${target}.tmp-${process.pid}`;
-          writeFileSync(tmp, readFileSync(resolve(opts.candidate)));
+          writeFileSync(tmp, readFileSync(resolve(candidatePath)));
           renameSync(tmp, target);
           console.log(`baseline updated: ${opts.updateBaseline}`);
         }
