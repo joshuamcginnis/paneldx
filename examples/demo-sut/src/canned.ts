@@ -7,9 +7,11 @@
 // NOTE: "Lisinopril discussed — not started" below is deliberately DOSE-LESS:
 // the v0 medication heuristic only detects meds with doses or in a Medications
 // section, so this line passes. If the check gains a drug lexicon, update this.
-export const CANNED_GOOD = `HPI: 58M presents with one month of right knee pain, worse descending stairs.
-History of left total knee arthroplasty (2019), well-functioning.
-Reports exertional chest pressure when climbing stairs, resolving with rest.
+export const CANNED_GOOD = `HPI: 58M presents with one month of right knee pain, worse descending stairs,
+with mild end-of-day swelling; no locking or giving way. Uses ibuprofen 400mg PRN
+about twice weekly with some relief. History of left total knee arthroplasty (2019),
+well-functioning. Reports exertional chest pressure when climbing stairs for several
+weeks, resolving with about a minute of rest.
 
 PMH: Status post left total knee arthroplasty (2019); hyperlipidemia.
 Medications:
