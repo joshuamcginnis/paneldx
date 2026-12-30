@@ -64,7 +64,7 @@ Deterministic kinds require facts; applying one without its facts is a validatio
 | `inputs.transcript` | path | ✓ | relative to the encounter dir |
 | `inputs.fhir` | path | | |
 | `inputs.reference` | path | | gold-standard output, used by gold-set entries |
-| `facts` | object | ✓ | see below; default `{}` |
+| `facts` | object | | optional; defaults to `{}` — see below |
 | `checks[]` | array, min 1 | ✓ | `[{id, threshold?}]` — id must exist in the panel library; `threshold` overrides `defaultThreshold` for this encounter |
 | `origin` | enum | ✓ | `hand-authored` \| `generated` |
 | `reviewStatus` | enum | ✓ | `unreviewed` \| `author-reviewed` |
@@ -82,7 +82,9 @@ Deterministic kinds require facts; applying one without its facts is a validatio
 ## gold/\<checkId\>.yaml — GoldSet
 
 One file per rubric check; drives `paneldx calibrate` (binary classification at the check's
-`defaultThreshold`).
+`defaultThreshold`). Convention: filename is `<checkId>.yaml` (a mismatch is a validation
+warning); a gold set targeting a *deterministic* check is a validation error — there's no
+judge to calibrate.
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -96,8 +98,40 @@ One file per rubric check; drives `paneldx calibrate` (binary classification at 
 
 ## results.jsonl (run output — never committed to panels/)
 
-One JSON object per check result (`packages/core/src/results.ts`): `type: "check"`,
-`runId`, `panelId`, `panelVersion`, `encounterId`, `checkId`, `labels`, `score`
-(normalized 0..1), `threshold`, `passed`, `detail` (judge rationale or rule findings),
-`usage`/`costUsd` when the endpoint reports them, `sut` URL, timestamps. `gate` diffs two
+`packages/core/src/results.ts`. One run = **exactly one `run` header line, first**, followed
+by one `check` line per check execution. `parseJsonl` rejects files missing the header, with
+a header out of position, or with duplicate `encounterId/checkId` records. `gate` diffs two
 of these files; `parseJsonl`/`toJsonl` round-trip them.
+
+### run header (`type: "run"`)
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `runId` | string | uuid; every line carries it (results stay attributable when concatenated) |
+| `panelId`, `panelVersion` | string | |
+| `sut` | string | SUT base URL (run-record only — not repeated on check lines) |
+| `judgeModel` | string | optional |
+| `ts` | string | run start timestamp |
+| `durationMs` | number | |
+| `totals.encounters` / `.checks` / `.passed` / `.failed` | int | |
+| `totals.errors` | int | encounters whose SUT call errored (their checks are recorded as failed) |
+| `totals.costUsd` | number \| null | judge-model cost only (SUT cost not tracked in v0); null when no prices/usage |
+
+### check record (`type: "check"`)
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `runId`, `panelId`, `panelVersion` | string | |
+| `encounterId`, `checkId` | id | unique pair per run (duplicates are a parse error) |
+| `checkType` | `deterministic\|llm-rubric` | |
+| `taxonomy` | id | the check's taxonomy entry |
+| `score` | 0..1 | normalized (rubric raw scores via `scoreRange`) |
+| `threshold` | 0..1 | effective threshold (encounter override or check default) |
+| `pass` | boolean | `score >= threshold` — computed by the runner, single source of truth |
+| `detail` | string | judge rationale, or the deterministic rule's findings |
+| `labels` | map<string,string> | encounter labels; gate slices on these |
+| `rawScore` | number | optional — the judge's unnormalized score |
+| `judgeModel` | string | optional |
+| `usage` | `{inputTokens, outputTokens}` \| null | optional; rubric checks only, when the endpoint reports it |
+| `costUsd` | number \| null | optional; as above |
+| `ts` | string | check execution timestamp |
