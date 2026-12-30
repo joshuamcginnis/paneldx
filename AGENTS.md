@@ -26,6 +26,8 @@ Check open issues/milestones before starting anything.
 ```bash
 pnpm install
 pnpm check          # lint:fix + format + typecheck — run before pushing
+pnpm verify         # exactly what CI runs (lint, format:check, typecheck, test, validate:panels)
+git config core.hooksPath .githooks   # once per clone: pre-push runs pnpm verify
 pnpm test           # vitest across packages
 pnpm format:check   # what CI runs (CI is check-only; autofix is local-only)
 ```

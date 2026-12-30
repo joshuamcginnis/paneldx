@@ -1,0 +1,7 @@
+#!/bin/sh
+# paneldx pre-push guard: run exactly what CI runs (no autofix) so a red
+# pipeline never leaves the machine. Skip in an emergency with --no-verify.
+# Enable once per clone: git config core.hooksPath .githooks
+set -e
+echo "pre-push: pnpm verify (lint, format:check, typecheck, test, validate:panels)…"
+pnpm verify
