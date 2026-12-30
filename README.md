@@ -1,13 +1,15 @@
 # paneldx
 
+![Demo: a degraded SUT output fails the CI gate with a slice-level diff and measured cost](assets/demo/paneldx-demo.gif)
+
 **Run the panel before you ship.**
 
 paneldx is versioned clinical eval panels + a thin harness: synthetic PHI-free patient
 encounters, clinician-style rubrics, and a named failure taxonomy — plugged into the eval
 runner and observability stack you already run, with a pass/fail gate on every PR.
 
-Status: early development (M0). The first panel (`panels/clinical-notes`) validates;
-live LLM runs land with milestone M1.
+Status: pre-1.0. Live runs, gate, calibration, mutation suite, and the GitHub
+Action all work (see the demo above); the first panel is `panels/clinical-notes`.
 
 ## Getting started
 
