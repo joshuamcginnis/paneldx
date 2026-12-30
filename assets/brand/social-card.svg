@@ -1,0 +1,24 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="paneldx — Run the panel before you ship">
+  <rect width="1200" height="630" fill="#0f172a"/>
+  <g stroke="#1e293b" stroke-width="1">
+    <path d="M0 157h1200M0 315h1200M0 472h1200"/>
+    <path d="M150 0v630M300 0v630M450 0v630M600 0v630M750 0v630M900 0v630M1050 0v630"/>
+  </g>
+  <!-- centered wordmark -->
+  <text x="600" y="262" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="120" font-weight="700" letter-spacing="-3">
+    <tspan fill="#f8fafc">panel</tspan><tspan fill="#2dd4bf">dx</tspan>
+  </text>
+  <text x="600" y="330" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="34" fill="#94a3b8">Run the panel before you ship.</text>
+  <!-- pill badges -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20">
+    <rect x="254" y="392" width="268" height="48" rx="24" fill="#134e4a" stroke="#2dd4bf" stroke-width="1.5"/>
+    <text x="388" y="423" text-anchor="middle" fill="#99f6e4">synthetic · PHI-free</text>
+    <rect x="546" y="392" width="226" height="48" rx="24" fill="#134e4a" stroke="#2dd4bf" stroke-width="1.5"/>
+    <text x="659" y="423" text-anchor="middle" fill="#99f6e4">calibrated judges</text>
+    <rect x="796" y="392" width="150" height="48" rx="24" fill="#134e4a" stroke="#2dd4bf" stroke-width="1.5"/>
+    <text x="871" y="423" text-anchor="middle" fill="#99f6e4">CI gate</text>
+  </g>
+  <!-- ECG line along the bottom -->
+  <polyline points="0,560 120,560 140,520 162,600 184,560 320,560 340,536 360,584 380,560 520,560 545,500 572,620 598,560 760,560 780,532 800,588 820,560 960,560 980,516 1002,604 1024,560 1200,560"
+    fill="none" stroke="#2dd4bf" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.85"/>
+</svg>

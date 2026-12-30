@@ -1,4 +1,10 @@
+![paneldx — Run the panel before you ship](assets/brand/banner.svg)
+
 # paneldx
+
+> Brand assets live in [`assets/brand/`](assets/brand/) — `banner.svg` (header above) and
+> `social-card.svg` + rendered `social-card.png` (upload the PNG under repo **Settings →
+> Social preview**; GitHub accepts PNG/JPG/GIF only).
 
 ![Demo: a degraded SUT output fails the CI gate with a slice-level diff and measured cost](assets/demo/paneldx-demo.gif)
 
