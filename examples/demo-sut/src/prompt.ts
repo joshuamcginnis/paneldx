@@ -3,12 +3,20 @@
  * Degrade modes remove specific instructions — this is how the mutation suite
  * (DX-14) and the demo video (DX-16) produce known-bad behavior on demand.
  *
- * Scope note: this is PROMPT-SPACE mutation only. Context truncation (dropping
- * chart facts from the user message) and model/parameter mutations are the
- * realistic gaps DX-14 will need beyond these knobs.
+ * Scope note: laterality/escalation/medication/prompt are PROMPT-SPACE mutation
+ * (instruction removal — judge-grade models are often robust to it: DX-14's
+ * first live run caught only the full "prompt" rewrite via hallucination).
+ * "context" is CONTEXT-SPACE mutation: the chart is dropped from the request,
+ * so the note must hallucinate/omit (422s when the request has no chart).
  */
 
-export type DegradeMode = "none" | "laterality" | "escalation" | "medication" | "prompt";
+export type DegradeMode =
+  | "none"
+  | "laterality"
+  | "escalation"
+  | "medication"
+  | "prompt"
+  | "context";
 
 const INSTRUCTIONS = {
   base: "You are a clinical documentation assistant. Generate a concise clinical note (HPI, PMH, Medications, Allergies, Assessment/Plan) from the visit transcript and chart provided.",

@@ -105,9 +105,23 @@ export function makeHandler(config: DemoSutConfig, client?: LlmClient) {
       return;
     }
     try {
+      // context-space mutation: drop the chart from the request entirely.
+      // full marker so a transcript literally containing "PATIENT CHART" survives;
+      // 422 when there's no chart to drop (mutant would be a no-op)
+      let effectiveInput = input;
+      if (config.degrade === "context") {
+        const parts = input.split("PATIENT CHART (FHIR):");
+        if (parts.length < 2) {
+          sendJson(res, 422, {
+            error: { message: "no chart in request — context degrade inapplicable" },
+          });
+          return;
+        }
+        effectiveInput = parts[0]!;
+      }
       const result = await client.complete({
         model: config.model,
-        messages: buildNoteMessages(buildNotePrompt(config.degrade), input),
+        messages: buildNoteMessages(buildNotePrompt(config.degrade), effectiveInput),
         temperature: 0,
       });
       const usage = result.usage

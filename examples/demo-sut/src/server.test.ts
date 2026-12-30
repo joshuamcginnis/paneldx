@@ -127,6 +127,30 @@ describe("server (localhost, no external network)", () => {
     );
   });
 
+  it("context degrade strips the chart; 422s when the request has no chart", async () => {
+    const captured: { req?: CompletionRequest<unknown> } = {};
+    await withServer(
+      config({ mode: "live", degrade: "context" }),
+      async (port) => {
+        const { status } = await postCompletion(port, {
+          messages: [
+            { role: "user", content: "VISIT TRANSCRIPT:\ndialogue\n\nPATIENT CHART (FHIR):\n{}" },
+          ],
+        });
+        expect(status).toBe(200);
+        const userMsg = String(captured.req?.messages[1]?.content ?? "");
+        expect(userMsg).toContain("dialogue");
+        expect(userMsg).not.toContain("PATIENT CHART");
+
+        const noChart = await postCompletion(port, {
+          messages: [{ role: "user", content: "just a transcript" }],
+        });
+        expect(noChart.status).toBe(422);
+      },
+      mockClient(captured),
+    );
+  });
+
   it("400s malformed request shapes", async () => {
     await withServer(config(), async (port) => {
       expect((await postCompletion(port, { messages: 5 })).status).toBe(400);

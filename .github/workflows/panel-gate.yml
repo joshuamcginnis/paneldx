@@ -119,7 +119,9 @@ jobs:
           git config user.email "bot@users.noreply.github.com"
           git fetch origin main:main --depth 1
           git checkout -B chore/panel-baseline main
-          git add .paneldx/baseline.jsonl
+          # sanitize: committed baselines must not carry provider model strings (hard rule)
+          node -e "const fs=require('fs');const p='.paneldx/baseline.jsonl';const lines=fs.readFileSync(p,'utf8').trim().split('\n').map(l=>{const o=JSON.parse(l);delete o.judgeModel;return JSON.stringify(o)});fs.writeFileSync(p,lines.join('\n')+'\n')"
+          git add -f .paneldx/baseline.jsonl
           if git diff --cached --quiet; then
             echo "baseline unchanged — nothing to do"
             exit 0
