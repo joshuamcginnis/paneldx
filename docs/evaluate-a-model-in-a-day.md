@@ -80,7 +80,7 @@ own harness instead.
 
 Run the panel on the build you currently trust, then bootstrap the first baseline by hand
 (`gate` refuses to run against a missing baseline, and `--update-baseline` only copies after
-a *passing* gate — there is no zero-to-baseline path through `gate` alone):
+a _passing_ gate — there is no zero-to-baseline path through `gate` alone):
 
 ```bash
 pnpm paneldx run panels/clinical-notes --sut http://127.0.0.1:8787
@@ -142,7 +142,7 @@ point `--sut` at a deployed instance):
 
 ```yaml
 # .github/workflows/eval-gate.yml (your repo)
-- run: node examples/demo-sut/src/index.ts &   # or your own SUT, however it's served
+- run: node examples/demo-sut/src/index.ts & # or your own SUT, however it's served
 - run: pnpm paneldx run panels/clinical-notes --sut http://127.0.0.1:8787
   env:
     PANELDX_LLM_API_KEY: ${{ secrets.YOUR_JUDGE_KEY }}

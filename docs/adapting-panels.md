@@ -28,7 +28,7 @@ pnpm paneldx generate "discharge-summary quality: hallucinated follow-ups, \
 ```
 
 You get a validated draft panel — checks, judge prompts, synthetic encounters — staged with
-a summary preview. Nothing lands without `--yes`. Treat the output as a *draft*: the
+a summary preview. Nothing lands without `--yes`. Treat the output as a _draft_: the
 encounters arrive `origin: generated` / `reviewStatus: unreviewed`, and the workflow
 expectation is that you review them before they carry weight. (See
 `panels/chartqa-grounding-med-fidelity/` for real generate output.)
@@ -44,7 +44,7 @@ Same guardrails as generate: staging, full validation, preview diff, `--yes` to 
 Two preservation rules matter:
 
 - **Existing check prompts are never rewritten** — judge prompts are calibrated artifacts;
-  the draft's prompt text only lands for *new* checks.
+  the draft's prompt text only lands for _new_ checks.
 - **Existing encounters keep their `origin`/`reviewStatus`** — only genuinely new encounters
   are tagged generated/unreviewed.
 
@@ -70,7 +70,7 @@ generated content; flip `reviewStatus` as you go.
 Each encounter is `encounter.yaml` + input files:
 
 - **`facts`** are the ground truth deterministic checks verify against — no judge involved.
-  `medicationsInChart` and `laterality` map to the two deterministic kinds; *all* facts
+  `medicationsInChart` and `laterality` map to the two deterministic kinds; _all_ facts
   (including `escalationTriggers`) are also substituted into rubric prompts. Missing facts
   for an applied deterministic check is a validation error, not a runtime surprise.
 - **`labels`** are free-form `key: value` tags. They're how `gate` slices regressions
@@ -83,7 +83,7 @@ Each encounter is `encounter.yaml` + input files:
 
 Checks reference taxonomy entry ids from the repo-root `taxonomy.yaml`. Adding an entry is a
 content change: give it an `id`, a `name`, a one-line `definition`, and an `example`. Keep
-entries *falsifiable* — "note contains a medication absent from the chart" is checkable;
+entries _falsifiable_ — "note contains a medication absent from the chart" is checkable;
 "note is low quality" is not. Nine entries cover the common clinical-LLM failure modes; add
 sparingly.
 
