@@ -105,7 +105,7 @@ describe("select", () => {
     expect(scored.score).toBeGreaterThanOrEqual(10);
     expect(scored.reasons.join(" ")).toContain("polypharmacy");
     expect(scored.reasons.join(" ")).toContain("hydralazine");
-    expect(scored.reasons.join(" ")).toContain("bilateral history");
+    expect(scored.reasons.join(" ")).toContain("laterality trap");
     expect(scored.reasons.join(" ")).toContain("Angina");
     expect(scored.specialty).toBe("cardiology");
   });
