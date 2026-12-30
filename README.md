@@ -1,5 +1,7 @@
 # paneldx
 
+![Demo: a degraded prompt fails the CI gate with a slice-level diff and measured cost](assets/demo/paneldx-demo.gif)
+
 **Run the panel before you ship.**
 
 paneldx is versioned clinical eval panels + a thin harness: synthetic PHI-free patient
