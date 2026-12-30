@@ -930,6 +930,188 @@ export function buildProgram(): Command {
       }
       console.log(`\nwrote ${written} encounters to ${panelDir}/encounters (${skipped} skipped)`);
     });
+  program
+    .command("modify")
+    .description("natural-language edits to an existing panel (same guardrails as generate)")
+    .argument("<panel-dir>", "path to the panel directory")
+    .argument("<instruction...>", "the change to make, in plain language")
+    .option(
+      "--taxonomy <path>",
+      "path to taxonomy.yaml (default: ../../taxonomy.yaml from the panel)",
+    )
+    .option("--yes", "apply the modification after the diff preview")
+    .action(
+      async (
+        panelDir: string,
+        instructionParts: string[],
+        opts: { taxonomy?: string; yes?: boolean },
+      ) => {
+        const instruction = instructionParts.join(" ").trim();
+        if (!instruction) throw new CliError("an instruction is required", 2);
+        const dir = resolve(panelDir);
+        const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
+
+        const { createAiSdkClient, llmConfigFromEnv, generateModifiedDraft, materializeDraft } =
+          await import("@paneldx/judge");
+        const { mkdtempSync, rmSync, cpSync, readdirSync } = await import("node:fs");
+        const { tmpdir } = await import("node:os");
+        const { stringify } = await import("yaml");
+
+        let env;
+        try {
+          env = llmConfigFromEnv();
+        } catch (e) {
+          throw new CliError(e instanceof Error ? e.message : String(e));
+        }
+        const client = createAiSdkClient({
+          apiKey: env.apiKey,
+          baseURL: env.baseURL,
+          prices: env.prices,
+        });
+
+        // current panel as yaml (checks carry prompt text so the model can preserve them)
+        const checksWithPrompts = panel.manifest.checks.map((c) => {
+          if (c.type !== "llm-rubric") return c;
+          return { ...c, prompt: readFileSync(join(dir, c.prompt), "utf8") };
+        });
+        const panelYaml = stringify({ ...panel.manifest, checks: checksWithPrompts });
+        const encounterIds = panel.encounters.map((e) => e.id);
+
+        // encounter file CONTENTS (capped) — without them "keep unchanged" is impossible
+        const encounterFiles: Record<string, string> = {};
+        let totalBytes = 0;
+        for (const enc of panel.encounters) {
+          const encDir = join(dir, "encounters", enc.id);
+          for (const rel of readdirSync(encDir, { recursive: true }) as string[]) {
+            const content = readFileSync(join(encDir, rel), "utf8");
+            totalBytes += content.length;
+            encounterFiles[`encounters/${enc.id}/${rel}`] = content;
+          }
+        }
+        const MAX_CONTENT_BYTES = 100_000;
+        if (totalBytes > MAX_CONTENT_BYTES) {
+          throw new CliError(
+            `panel encounter content is ${(totalBytes / 1000).toFixed(0)}KB (cap ${MAX_CONTENT_BYTES / 1000}KB) — modify v0 is for small panels; edit by hand`,
+          );
+        }
+
+        console.log(`modifying ${panel.manifest.id}: "${instruction}"…`);
+        const { draft, costUsd } = await generateModifiedDraft(client, {
+          panelYaml,
+          encounterIds,
+          encounterFiles,
+          instruction,
+          model: env.model,
+        });
+        if (costUsd !== null) console.log(`modification cost: $${costUsd.toFixed(6)}`);
+
+        // panel rename is not supported in v0 (directory would mismatch the id)
+        if (draft.id !== panel.manifest.id) {
+          throw new CliError(
+            `modify cannot rename panels (${panel.manifest.id} → ${draft.id}) — rename the directory and panel.yaml by hand`,
+            2,
+          );
+        }
+
+        // same guardrails as generate: stage → full validate → preview → --yes
+        const staging = mkdtempSync(join(tmpdir(), "paneldx-modify-"));
+        try {
+          const stagedPanelDir = join(staging, draft.id);
+          const files = materializeDraft(draft);
+          for (const [rel, content] of files) {
+            const target = join(stagedPanelDir, rel);
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, content);
+          }
+          const staged = validatePanel(stagedPanelDir, {
+            taxonomyPath: resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)),
+          });
+          if (!staged.panel) {
+            console.error(formatDiagnostics(staged.diagnostics));
+            throw new CliError(
+              "modified draft failed validation (see diagnostics above) — refine the instruction and retry",
+            );
+          }
+
+          // diff preview — never a blind --yes
+          const oldChecks = new Map(panel.manifest.checks.map((c) => [c.id, c]));
+          const newChecks = new Map(draft.checks.map((c) => [c.id, c]));
+          const addedChecks = [...newChecks.keys()].filter((id) => !oldChecks.has(id));
+          const removedChecks = [...oldChecks.keys()].filter((id) => !newChecks.has(id));
+          const thresholdChanges = [...newChecks.entries()]
+            .filter(
+              ([id, c]) =>
+                oldChecks.has(id) && oldChecks.get(id)!.defaultThreshold !== c.defaultThreshold,
+            )
+            .map(
+              ([id, c]) => `${id}: ${oldChecks.get(id)!.defaultThreshold} → ${c.defaultThreshold}`,
+            );
+          const oldEncs = new Set(panel.encounters.map((e) => e.id));
+          const newEncs = new Set(draft.encounters.map((e) => e.id));
+          const addedEncs = [...newEncs].filter((id) => !oldEncs.has(id));
+          const removedEncs = [...oldEncs].filter((id) => !newEncs.has(id));
+
+          console.log("\ndiff:");
+          for (const t of thresholdChanges) console.log(`  ~ threshold ${t}`);
+          for (const id of addedChecks) console.log(`  + check ${id}`);
+          for (const id of removedChecks) console.log(`  - check ${id}`);
+          for (const id of addedEncs) console.log(`  + encounter ${id}`);
+          for (const id of removedEncs) console.log(`  - encounter ${id}`);
+          if (
+            thresholdChanges.length +
+              addedChecks.length +
+              removedChecks.length +
+              addedEncs.length +
+              removedEncs.length ===
+            0
+          ) {
+            console.log("  (no structural changes; content may still differ)");
+          }
+          if (!opts.yes) {
+            console.log("\nre-run with --yes to apply");
+            return;
+          }
+
+          // atomic, surgical apply:
+          // 1. backup = rename dir aside (same filesystem; restore on any failure)
+          // 2. dir = backup MINUS panel.yaml/prompts/encounters (gold/, README, and
+          //    everything else is preserved verbatim), PLUS draft's versions
+          const backupDir = `${dir}.bak-${process.pid}`;
+          renameSync(dir, backupDir);
+          try {
+            mkdirSync(dir, { recursive: true });
+            for (const rel of readdirSync(backupDir, { recursive: true }) as string[]) {
+              if (
+                rel === "panel.yaml" ||
+                rel.startsWith("prompts/") ||
+                rel.startsWith("encounters/")
+              )
+                continue;
+              const to = join(dir, rel);
+              mkdirSync(dirname(to), { recursive: true });
+              cpSync(join(backupDir, rel), to);
+            }
+            writeFileSync(join(dir, "panel.yaml"), files.get("panel.yaml") ?? "");
+            for (const [rel, content] of files) {
+              if (rel === "panel.yaml") continue;
+              const target = join(dir, rel);
+              mkdirSync(dirname(target), { recursive: true });
+              writeFileSync(target, content);
+            }
+          } catch (e) {
+            rmSync(dir, { recursive: true, force: true });
+            renameSync(backupDir, dir);
+            throw new CliError(
+              `apply failed — original panel restored: ${e instanceof Error ? e.message : String(e)}`,
+            );
+          }
+          rmSync(backupDir, { recursive: true, force: true });
+          console.log(`\napplied to ${dir} (backup removed; gold/ and other files preserved)`);
+        } finally {
+          rmSync(staging, { recursive: true, force: true });
+        }
+      },
+    );
 
   for (const cmd of ["cases"] as const) {
     program
