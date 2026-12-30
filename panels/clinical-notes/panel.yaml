@@ -2,7 +2,7 @@ id: clinical-notes
 name: Clinical Notes
 description: Regression panel for LLM-generated clinical notes (transcript + chart → note).
 schemaVersion: "0.1.0"
-version: "0.1.0"
+version: "0.2.0" # 0.2.0: prompts adopt {{VAR}} convention + injection-hardening tags
 task: clinical-note-generation
 
 defaults:
