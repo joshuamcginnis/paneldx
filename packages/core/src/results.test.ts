@@ -54,6 +54,10 @@ describe("toJsonl / parseJsonl", () => {
     expect(() => parseJsonl(JSON.stringify(CHECK))).toThrow("before run header");
   });
 
+  it("rejects duplicate (encounterId, checkId) records", () => {
+    expect(() => parseJsonl(toJsonl([RUN, CHECK, CHECK]))).toThrow("duplicate check record");
+  });
+
   it("parses an empty file to an empty list", () => {
     expect(parseJsonl("")).toEqual([]);
   });

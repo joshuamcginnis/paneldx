@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** paneldx CLI. Usage: node packages/cli/src/index.ts <command> [args] */
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -244,7 +244,69 @@ export function buildProgram(): Command {
       }
     });
 
-  for (const cmd of ["generate", "cases", "gate"] as const) {
+  program
+    .command("gate")
+    .description("diff a candidate run against a baseline; exit 1 on regressions")
+    .requiredOption("--baseline <path>", "baseline results.jsonl")
+    .requiredOption("--candidate <path>", "candidate results.jsonl")
+    .option("--max-drop <0..1>", "also fail on score drops larger than this within passing checks")
+    .option(
+      "--update-baseline <path>",
+      "copy the candidate over this baseline path after a passing gate",
+    )
+    .action(
+      async (opts: {
+        baseline: string;
+        candidate: string;
+        maxDrop?: string;
+        updateBaseline?: string;
+      }) => {
+        const { diffRuns, formatGateReport, PanelMismatchError } = await import("@paneldx/judge");
+        const { parseJsonl } = await import("@paneldx/core");
+
+        const readResults = (path: string) => {
+          try {
+            return parseJsonl(readFileSync(resolve(path), "utf8"));
+          } catch (e) {
+            throw new CliError(
+              `cannot read results at ${path}: ${e instanceof Error ? e.message : String(e)}`,
+              2,
+            );
+          }
+        };
+        const baseline = readResults(opts.baseline);
+        const candidate = readResults(opts.candidate);
+
+        let maxDrop: number | undefined;
+        if (opts.maxDrop !== undefined) {
+          maxDrop = Number(opts.maxDrop);
+          if (!Number.isFinite(maxDrop) || maxDrop < 0 || maxDrop > 1)
+            throw new CliError(`invalid --max-drop: "${opts.maxDrop}"`, 2);
+        }
+
+        let report;
+        try {
+          report = diffRuns(baseline, candidate, maxDrop !== undefined ? { maxDrop } : {});
+        } catch (e) {
+          if (e instanceof PanelMismatchError) throw new CliError(e.message, 2);
+          throw e;
+        }
+        console.log(formatGateReport(report));
+
+        if (!report.pass) throw new CliError("regressions detected");
+        if (opts.updateBaseline) {
+          // atomic promote: tmp file + rename (a crash mid-write must not truncate the baseline)
+          const target = resolve(opts.updateBaseline);
+          mkdirSync(dirname(target), { recursive: true });
+          const tmp = `${target}.tmp-${process.pid}`;
+          writeFileSync(tmp, readFileSync(resolve(opts.candidate)));
+          renameSync(tmp, target);
+          console.log(`baseline updated: ${opts.updateBaseline}`);
+        }
+      },
+    );
+
+  for (const cmd of ["generate", "cases"] as const) {
     program
       .command(cmd)
       .description("not implemented yet — see https://github.com/joshuamcginnis/paneldx/issues")
