@@ -71,7 +71,7 @@ describe("paneldx validate", () => {
   it("exits clean on a valid panel", async () => {
     const { panelDir } = makePanel();
     await buildProgram().parseAsync(["node", "paneldx", "validate", panelDir]);
-    expect(logs.join("\n")).toContain(`valid: ${panelDir}`);
+    expect(logs.join("\n")).toContain(`PASS ${panelDir} valid`);
   });
 
   it("throws CliError on an invalid panel", async () => {
@@ -93,11 +93,24 @@ describe("paneldx validate", () => {
 });
 
 describe("paneldx run", () => {
-  it("requires --sut for live runs (exit code 2)", async () => {
+  it("defaults --sut to the demo address and notes it", async () => {
     const { panelDir } = makePanel();
-    await expect(
-      buildProgram().parseAsync(["node", "paneldx", "run", panelDir]),
-    ).rejects.toMatchObject({ code: 2 });
+    // no --sut: proceeds against the default (never a code-2 usage error); whether the
+    // run then succeeds or fails depends on the environment, so assert the note + not-2.
+    // --out keeps a live demo-sut from writing results into the repo.
+    try {
+      await buildProgram().parseAsync([
+        "node",
+        "paneldx",
+        "run",
+        panelDir,
+        "--out",
+        join(tmpdir(), "paneldx-test-results.jsonl"),
+      ]);
+    } catch (e) {
+      expect((e as CliError).code ?? 1).not.toBe(2);
+    }
+    expect(logs.join("\n")).toContain("no --sut given; using http://127.0.0.1:8787");
   });
 
   it("runs a deterministic-only panel against a mock SUT and writes results.jsonl", async () => {
@@ -212,11 +225,17 @@ describe("paneldx run — env and entrypoint", () => {
     }
   });
 
-  it("entrypoint exits 2 with a clean message (no stack trace) when --sut is missing", () => {
+  it("entrypoint defaults --sut with a note; never a usage error; no stack trace", () => {
     const { panelDir } = makePanel();
     const result = spawnSync(
       process.execPath,
-      [join(import.meta.dirname, "index.ts"), "run", panelDir],
+      [
+        join(import.meta.dirname, "index.ts"),
+        "run",
+        panelDir,
+        "--out",
+        join(tmpdir(), "paneldx-test-results.jsonl"),
+      ],
       {
         cwd: tmpdir(), // no .env here
         env: { PATH: process.env.PATH ?? "" },
@@ -224,8 +243,10 @@ describe("paneldx run — env and entrypoint", () => {
         timeout: 60_000,
       },
     );
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain("live runs require --sut");
+    // environment-independent: a live demo-sut on :8787 makes the run succeed,
+    // otherwise it fails at the SUT connect — either way it's not a usage error
+    expect(result.status).not.toBe(2);
+    expect(result.stdout).toContain("no --sut given; using http://127.0.0.1:8787");
     expect(result.stderr).not.toMatch(/\n\s+at \S+/); // no stack frames
   });
 });
