@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** paneldx CLI. Usage: node packages/cli/src/index.ts <command> [args] */
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -261,10 +261,21 @@ export function buildProgram(): Command {
         maxDrop?: string;
         updateBaseline?: string;
       }) => {
-        const { diffRuns, formatGateReport } = await import("@paneldx/judge");
+        const { diffRuns, formatGateReport, PanelMismatchError } = await import("@paneldx/judge");
         const { parseJsonl } = await import("@paneldx/core");
-        const baseline = parseJsonl(readFileSync(resolve(opts.baseline), "utf8"));
-        const candidate = parseJsonl(readFileSync(resolve(opts.candidate), "utf8"));
+
+        const readResults = (path: string) => {
+          try {
+            return parseJsonl(readFileSync(resolve(path), "utf8"));
+          } catch (e) {
+            throw new CliError(
+              `cannot read results at ${path}: ${e instanceof Error ? e.message : String(e)}`,
+              2,
+            );
+          }
+        };
+        const baseline = readResults(opts.baseline);
+        const candidate = readResults(opts.candidate);
 
         let maxDrop: number | undefined;
         if (opts.maxDrop !== undefined) {
@@ -273,13 +284,23 @@ export function buildProgram(): Command {
             throw new CliError(`invalid --max-drop: "${opts.maxDrop}"`, 2);
         }
 
-        const report = diffRuns(baseline, candidate, maxDrop !== undefined ? { maxDrop } : {});
+        let report;
+        try {
+          report = diffRuns(baseline, candidate, maxDrop !== undefined ? { maxDrop } : {});
+        } catch (e) {
+          if (e instanceof PanelMismatchError) throw new CliError(e.message, 2);
+          throw e;
+        }
         console.log(formatGateReport(report));
 
-        if (!report.pass) throw new CliError(`${report.regressions.length} regression(s) detected`);
+        if (!report.pass) throw new CliError("regressions detected");
         if (opts.updateBaseline) {
-          mkdirSync(dirname(resolve(opts.updateBaseline)), { recursive: true });
-          writeFileSync(resolve(opts.updateBaseline), readFileSync(resolve(opts.candidate)));
+          // atomic promote: tmp file + rename (a crash mid-write must not truncate the baseline)
+          const target = resolve(opts.updateBaseline);
+          mkdirSync(dirname(target), { recursive: true });
+          const tmp = `${target}.tmp-${process.pid}`;
+          writeFileSync(tmp, readFileSync(resolve(opts.candidate)));
+          renameSync(tmp, target);
           console.log(`baseline updated: ${opts.updateBaseline}`);
         }
       },

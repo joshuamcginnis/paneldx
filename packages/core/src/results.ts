@@ -68,6 +68,7 @@ export function toJsonl(lines: ResultsLine[]): string {
 /** Parse and structurally validate a results file: exactly one run header, first; checks after. */
 export function parseJsonl(content: string): ResultsLine[] {
   const lines: ResultsLine[] = [];
+  const seenCheckKeys = new Set<string>();
   let runHeaders = 0;
   const raw = content.split("\n").filter((line) => line.trim().length > 0);
   raw.forEach((line, idx) => {
@@ -89,6 +90,10 @@ export function parseJsonl(content: string): ResultsLine[] {
     const check = CheckRecordSchema.safeParse(parsed);
     if (check.success) {
       if (runHeaders === 0) throw new Error(`check record before run header (line ${lineNo})`);
+      const key = `${check.data.encounterId}/${check.data.checkId}`;
+      if (seenCheckKeys.has(key))
+        throw new Error(`duplicate check record "${key}" (line ${lineNo})`);
+      seenCheckKeys.add(key);
       lines.push(check.data);
       return;
     }
