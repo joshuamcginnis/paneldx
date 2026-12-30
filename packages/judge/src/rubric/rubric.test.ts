@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CompletionRequest, CompletionResult, LlmClient } from "../types.ts";
+import { LlmError } from "../types.ts";
 import { normalizeScore, runRubricCheck, substituteVars } from "./rubric.ts";
 import type { RubricContext } from "./types.ts";
 
@@ -37,8 +38,21 @@ describe("substituteVars", () => {
     expect(substituteVars("a {{X}} b {{Y}}", { X: "1", Y: "2" })).toBe("a 1 b 2");
   });
 
+  it("accepts lowercase and digit-containing vars", () => {
+    expect(substituteVars("{{transcript}} {{VAR_2}}", { transcript: "t", VAR_2: "v" })).toBe("t v");
+  });
+
   it("throws on unknown vars (fail loud, not silent empty)", () => {
     expect(() => substituteVars("{{MISSING}}", {})).toThrow("MISSING");
+  });
+
+  it("throws on malformed placeholders left after substitution", () => {
+    expect(() => substituteVars("broken {{X", { X: "1" })).toThrow("malformed placeholder");
+    expect(() => substituteVars("spaced {{ X }}", { X: "1" })).toThrow("malformed placeholder");
+  });
+
+  it("passes templates without placeholders through unchanged", () => {
+    expect(substituteVars("no vars here", {})).toBe("no vars here");
   });
 });
 
@@ -57,6 +71,10 @@ describe("normalizeScore", () => {
     expect(normalizeScore(7, [1, 5])).toBe(1);
     expect(normalizeScore(-2, [1, 5])).toBe(0);
   });
+
+  it("throws on a degenerate range instead of returning NaN", () => {
+    expect(() => normalizeScore(1, [2, 2])).toThrow("max must be > min");
+  });
 });
 
 describe("runRubricCheck", () => {
@@ -66,7 +84,7 @@ describe("runRubricCheck", () => {
     const result = await runRubricCheck(client, ctx({ scoreRange: [1, 5] }));
 
     expect(result.score).toBe(1);
-    expect(result.rationale).toBe("all triggers captured");
+    expect(result.detail).toBe("all triggers captured");
     expect(result.rawScore).toBe(5);
     expect(result.costUsd).toBe(0.000027);
     expect(captured.req?.model).toBe("test-judge");
@@ -95,5 +113,29 @@ describe("runRubricCheck", () => {
     await runRubricCheck(client, ctx({ temperature: 0, signal: controller.signal }));
     expect(captured.req?.temperature).toBe(0);
     expect(captured.req?.signal).toBe(controller.signal);
+  });
+
+  it("unknown vars throw BEFORE any client call (no wasted spend)", async () => {
+    let calls = 0;
+    const client: LlmClient = {
+      complete: () => {
+        calls += 1;
+        throw new Error("should never be called");
+      },
+    };
+    await expect(runRubricCheck(client, ctx({ vars: {} }))).rejects.toThrow("TRANSCRIPT");
+    expect(calls).toBe(0);
+  });
+
+  it("propagates client errors unchanged (LlmError contract)", async () => {
+    const client: LlmClient = {
+      complete: () => {
+        throw new LlmError("rate_limit", "slow down", { status: 429, retryable: true });
+      },
+    };
+    await expect(runRubricCheck(client, ctx())).rejects.toMatchObject({
+      name: "LlmError",
+      kind: "rate_limit",
+    });
   });
 });

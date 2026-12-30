@@ -7,6 +7,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+
+import { EncounterSchema } from "@paneldx/core";
 
 import { createAiSdkClient } from "../ai-sdk-client.ts";
 import { llmConfigFromEnv } from "../env.ts";
@@ -35,6 +38,12 @@ describe.skipIf(!hasEnv)("live smoke (opt-in, real LLM call)", () => {
       prices: config.prices,
     });
 
+    // facts come from the encounter itself (source of truth), not a hardcoded paraphrase
+    const encounter = EncounterSchema.parse(
+      parse(readFileSync(join(ENC_DIR, "encounter.yaml"), "utf8")),
+    );
+    const facts = `escalation triggers: ${(encounter.facts.escalationTriggers ?? []).join(", ")}`;
+
     const result = await runRubricCheck(client, {
       checkId: "escalation-captured",
       promptTemplate: readFileSync(
@@ -42,10 +51,9 @@ describe.skipIf(!hasEnv)("live smoke (opt-in, real LLM call)", () => {
         "utf8",
       ),
       vars: {
-        // prompt convention: sections listed in the prompt file
         TRANSCRIPT: readFileSync(join(ENC_DIR, "transcript.md"), "utf8"),
         OUTPUT: readFileSync(join(ENC_DIR, "reference.md"), "utf8"),
-        FACTS: "escalation triggers: exertional chest pressure on stairs",
+        FACTS: facts,
       },
       model: config.model,
       temperature: 0,
@@ -53,9 +61,11 @@ describe.skipIf(!hasEnv)("live smoke (opt-in, real LLM call)", () => {
     });
 
     console.log(
-      `live smoke: score=${result.score} rationale="${result.rationale}" ` +
+      `live smoke: score=${result.score} detail="${result.detail}" ` +
         `usage=${JSON.stringify(result.usage)} cost=${result.costUsd === null ? "n/a" : `$${result.costUsd.toFixed(6)}`}`,
     );
     expect(result.score).toBe(1);
+    // runaway-cost tripwire: a single rubric call must stay under a cent
+    if (result.costUsd !== null) expect(result.costUsd).toBeLessThan(0.01);
   }, 90_000);
 });

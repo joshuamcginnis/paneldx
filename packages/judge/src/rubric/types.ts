@@ -16,11 +16,9 @@ export type RubricContext = {
 };
 
 export type RubricResult = CheckResult & {
-  /** judge's rationale (one sentence, per prompt convention) */
-  rationale: string;
   /** raw score before normalization */
   rawScore: number;
-  /** judge output before parsing */
+  /** raw judge output; for structured (schema) calls this is the re-serialized parsed object */
   raw: string;
   usage: Usage | null;
   costUsd: number | null;

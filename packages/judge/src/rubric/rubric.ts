@@ -16,19 +16,32 @@ import type { RubricContext, RubricResult } from "./types.ts";
  */
 
 const JUDGE_OUTPUT_SCHEMA = z.object({
+  // prompts may declare integer unions (1|2|3|4|5); the schema stays continuous
+  // because the default [0,1] range is continuous — rawScore preserves the evidence
   score: z.number(),
   rationale: z.string(),
 });
 
 export function substituteVars(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{\{([A-Z_]+)\}\}/g, (match, key: string) => {
-    const value = vars[key];
-    if (value === undefined) throw new Error(`judge prompt references unknown var {{${key}}}`);
-    return value;
-  });
+  const substituted = template.replace(
+    /\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g,
+    (match, key: string) => {
+      const value = vars[key];
+      if (value === undefined) throw new Error(`judge prompt references unknown var {{${key}}}`);
+      return value;
+    },
+  );
+  // any "{{" still present after substitution is malformed (unclosed, spaced, etc.) — fail loud
+  const leftover = /\{\{/.exec(substituted);
+  if (leftover)
+    throw new Error(
+      `malformed placeholder in judge prompt near: "${substituted.slice(Math.max(0, leftover.index - 20), leftover.index + 20)}"`,
+    );
+  return substituted;
 }
 
 export function normalizeScore(raw: number, [min, max]: [number, number]): number {
+  if (max <= min) throw new Error(`invalid scoreRange [${min}, ${max}]: max must be > min`);
   const normalized = (raw - min) / (max - min);
   return Math.min(1, Math.max(0, normalized));
 }
@@ -53,7 +66,6 @@ export async function runRubricCheck(client: LlmClient, ctx: RubricContext): Pro
     checkId: ctx.checkId,
     score: normalized,
     detail: result.value.rationale,
-    rationale: result.value.rationale,
     rawScore: result.value.score,
     raw: result.raw,
     usage: result.usage,
