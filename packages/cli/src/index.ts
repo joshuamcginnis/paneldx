@@ -22,6 +22,8 @@ import {
 } from "@paneldx/core";
 import { Command } from "commander";
 
+import { applyModifiedPanel } from "./apply.ts";
+
 export class CliError extends Error {
   readonly code: number;
 
@@ -574,7 +576,6 @@ export function buildProgram(): Command {
             if (outDir === repoRoot || outDir === panelsRoot || (home && outDir === home)) {
               throw new CliError(`refusing to --force-delete ${outDir}`, 2);
             }
-            const { rmSync } = await import("node:fs");
             rmSync(outDir, { recursive: true });
           }
           mkdirSync(dirname(outDir), { recursive: true });
@@ -586,7 +587,6 @@ export function buildProgram(): Command {
               "` and set reviewStatus as you go",
           );
         } finally {
-          const { rmSync } = await import("node:fs");
           rmSync(staging, { recursive: true, force: true });
         }
       },
@@ -930,6 +930,237 @@ export function buildProgram(): Command {
       }
       console.log(`\nwrote ${written} encounters to ${panelDir}/encounters (${skipped} skipped)`);
     });
+  program
+    .command("modify")
+    .description("natural-language edits to an existing panel (same guardrails as generate)")
+    .argument("<panel-dir>", "path to the panel directory")
+    .argument("<instruction...>", "the change to make, in plain language")
+    .option(
+      "--taxonomy <path>",
+      "path to taxonomy.yaml (default: ../../taxonomy.yaml from the panel)",
+    )
+    .option("--yes", "apply the modification after the diff preview")
+    .action(
+      async (
+        panelDir: string,
+        instructionParts: string[],
+        opts: { taxonomy?: string; yes?: boolean },
+      ) => {
+        const instruction = instructionParts.join(" ").trim();
+        if (!instruction) throw new CliError("an instruction is required", 2);
+        const dir = resolve(panelDir);
+        const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
+
+        const { createAiSdkClient, llmConfigFromEnv, generateModifiedDraft, materializeDraft } =
+          await import("@paneldx/judge");
+        const { mkdtempSync, readdirSync } = await import("node:fs");
+        const { tmpdir } = await import("node:os");
+        const { stringify } = await import("yaml");
+
+        let env;
+        try {
+          env = llmConfigFromEnv();
+        } catch (e) {
+          throw new CliError(e instanceof Error ? e.message : String(e));
+        }
+        const client = createAiSdkClient({
+          apiKey: env.apiKey,
+          baseURL: env.baseURL,
+          prices: env.prices,
+        });
+
+        // current panel as yaml (checks carry prompt text so the model can preserve them)
+        const checksWithPrompts = panel.manifest.checks.map((c) => {
+          if (c.type !== "llm-rubric") return c;
+          return { ...c, prompt: readFileSync(join(dir, c.prompt), "utf8") };
+        });
+        const panelYaml = stringify({ ...panel.manifest, checks: checksWithPrompts });
+        const encounterIds = panel.encounters.map((e) => e.id);
+
+        // encounter file CONTENTS (capped) — without them "keep unchanged" is impossible
+        const encounterFiles: Record<string, string> = {};
+        let totalBytes = 0;
+        for (const enc of panel.encounters) {
+          const encDir = join(dir, "encounters", enc.id);
+          for (const rel of readdirSync(encDir, { recursive: true }) as string[]) {
+            const content = readFileSync(join(encDir, rel), "utf8");
+            totalBytes += Buffer.byteLength(content, "utf8");
+            encounterFiles[`encounters/${enc.id}/${rel}`] = content;
+          }
+        }
+        const MAX_CONTENT_BYTES = 100_000;
+        if (totalBytes > MAX_CONTENT_BYTES) {
+          throw new CliError(
+            `panel encounter content is ${(totalBytes / 1000).toFixed(0)}KB (cap ${MAX_CONTENT_BYTES / 1000}KB, incl. inlined prompts) — modify v0 is for small panels; edit by hand`,
+          );
+        }
+
+        console.log(`modifying ${panel.manifest.id}: "${instruction}"…`);
+        const { draft, costUsd } = await generateModifiedDraft(client, {
+          panelYaml,
+          encounterIds,
+          encounterFiles,
+          instruction,
+          model: env.model,
+        });
+        if (costUsd !== null) console.log(`modification cost: $${costUsd.toFixed(6)}`);
+
+        // panel rename is not supported in v0 (directory would mismatch the id)
+        if (draft.id !== panel.manifest.id) {
+          throw new CliError(
+            `modify cannot rename panels (${panel.manifest.id} → ${draft.id}) — rename the directory and panel.yaml by hand`,
+            2,
+          );
+        }
+
+        // same guardrails as generate: stage → full validate → preview → --yes
+        const staging = mkdtempSync(join(tmpdir(), "paneldx-modify-"));
+        try {
+          const stagedPanelDir = join(staging, draft.id);
+          const files = materializeDraft(draft);
+
+          // prompt preservation: modify regenerates prompts, but for EXISTING
+          // checks the hand-reviewed prompt file wins — model rewrites change
+          // judge behavior (the reference-note smoke caught exactly this).
+          // Only NEW checks get the draft's prompt files.
+          // (safe to iterate keys() directly: set() only updates existing keys)
+          for (const rel of files.keys()) {
+            const m = /^prompts\/(.+)\.md$/.exec(rel);
+            if (m && existsSync(join(dir, "prompts", `${m[1]}.md`))) {
+              files.set(rel, readFileSync(join(dir, "prompts", `${m[1]}.md`), "utf8"));
+            }
+          }
+
+          // provenance: pre-existing encounters keep their origin/reviewStatus;
+          // only genuinely NEW encounters are tagged generated/unreviewed
+          const oldProvenance = new Map(
+            panel.encounters.map((e) => [e.id, { origin: e.origin, reviewStatus: e.reviewStatus }]),
+          );
+          const { parse: parseYaml } = await import("yaml");
+          for (const [rel, content] of files) {
+            const match = /^encounters\/([^/]+)\/encounter\.yaml$/.exec(rel);
+            if (!match) continue;
+            const old = oldProvenance.get(match[1]!);
+            if (!old) continue;
+            const parsed = parseYaml(content) as Record<string, unknown>;
+            parsed.origin = old.origin;
+            parsed.reviewStatus = old.reviewStatus;
+            files.set(rel, stringify(parsed));
+          }
+
+          for (const [rel, content] of files) {
+            const target = join(stagedPanelDir, rel);
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, content);
+          }
+          const staged = validatePanel(stagedPanelDir, {
+            taxonomyPath: resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)),
+          });
+          if (!staged.panel) {
+            console.error(formatDiagnostics(staged.diagnostics));
+            throw new CliError(
+              "modified draft failed validation (see diagnostics above) — refine the instruction and retry",
+            );
+          }
+
+          // diff preview — never a blind --yes
+          const oldChecks = new Map(panel.manifest.checks.map((c) => [c.id, c]));
+          const newChecks = new Map(draft.checks.map((c) => [c.id, c]));
+          const addedChecks = [...newChecks.keys()].filter((id) => !oldChecks.has(id));
+          const removedChecks = [...oldChecks.keys()].filter((id) => !newChecks.has(id));
+          const thresholdChanges = [...newChecks.entries()]
+            .filter(
+              ([id, c]) =>
+                oldChecks.has(id) && oldChecks.get(id)!.defaultThreshold !== c.defaultThreshold,
+            )
+            .map(
+              ([id, c]) => `${id}: ${oldChecks.get(id)!.defaultThreshold} → ${c.defaultThreshold}`,
+            );
+          const oldEncs = new Set(panel.encounters.map((e) => e.id));
+          const newEncs = new Set(draft.encounters.map((e) => e.id));
+          const addedEncs = [...newEncs].filter((id) => !oldEncs.has(id));
+          const removedEncs = [...oldEncs].filter((id) => !newEncs.has(id));
+
+          // per-encounter threshold-override diffs (e.g. ortho-0001's hard gates)
+          const oldOverrides = new Map<string, number | undefined>(
+            panel.encounters.flatMap((e) =>
+              e.checks.map((c) => [`${e.id}/${c.id}`, c.threshold] as const),
+            ),
+          );
+          const overrideChanges = draft.encounters.flatMap((e) =>
+            e.checks
+              .filter((c) => {
+                const key = `${e.id}/${c.id}`;
+                const old = oldOverrides.get(key);
+                return old !== c.threshold && (old !== undefined || c.threshold !== undefined);
+              })
+              .map(
+                (c) =>
+                  `${e.id}/${c.id}: ${oldOverrides.get(`${e.id}/${c.id}`) ?? "(default)"} → ${c.threshold ?? "(default)"}`,
+              ),
+          );
+          // manifest-level diffs (name/task/defaults/scoreRange)
+          const manifestChanges: string[] = [];
+          if (panel.manifest.name !== draft.name)
+            manifestChanges.push(`name: ${panel.manifest.name} → ${draft.name}`);
+          if (panel.manifest.task !== draft.task)
+            manifestChanges.push(`task: ${panel.manifest.task} → ${draft.task}`);
+          for (const [id, c] of newChecks) {
+            const old = oldChecks.get(id);
+            const oldRange =
+              old && "scoreRange" in old
+                ? (old as { scoreRange?: number[] }).scoreRange
+                : undefined;
+            const newRange =
+              "scoreRange" in c ? (c as { scoreRange?: number[] }).scoreRange : undefined;
+            if (JSON.stringify(oldRange) !== JSON.stringify(newRange)) {
+              manifestChanges.push(
+                `scoreRange ${id}: ${JSON.stringify(oldRange)} → ${JSON.stringify(newRange)}`,
+              );
+            }
+          }
+
+          console.log("\ndiff:");
+          for (const t of thresholdChanges) console.log(`  ~ threshold ${t}`);
+          for (const t of overrideChanges) console.log(`  ~ override ${t}`);
+          for (const t of manifestChanges) console.log(`  ~ ${t}`);
+          for (const id of addedChecks) console.log(`  + check ${id}`);
+          for (const id of removedChecks) console.log(`  - check ${id}`);
+          for (const id of addedEncs) console.log(`  + encounter ${id}`);
+          for (const id of removedEncs) console.log(`  - encounter ${id}`);
+          if (
+            thresholdChanges.length +
+              overrideChanges.length +
+              manifestChanges.length +
+              addedChecks.length +
+              removedChecks.length +
+              addedEncs.length +
+              removedEncs.length ===
+            0
+          ) {
+            console.log("  (no structural changes)");
+          }
+          // unconditional: the preview cannot see content edits
+          console.log(
+            "  note: transcripts, FHIR, and YAML comments are regenerated; existing check prompts are preserved — content-level changes are NOT shown above",
+          );
+          if (!opts.yes) {
+            console.log("\nre-run with --yes to apply");
+            return;
+          }
+
+          // atomic, surgical apply — extracted to apply.ts for testability
+          applyModifiedPanel(
+            dir,
+            files,
+            draft.encounters.map((e) => e.id),
+          );
+          console.log(`\napplied to ${dir} (backup removed; gold/ and other files preserved)`);
+        } finally {
+          rmSync(staging, { recursive: true, force: true });
+        }
+      },
+    );
 
   for (const cmd of ["cases"] as const) {
     program
