@@ -7,9 +7,7 @@
         "resourceType": "Patient",
         "id": "f9782680-62ea-90d3-3cd8-cd7e52595129",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient"]
         },
         "text": {
           "status": "generated",
@@ -79,24 +77,14 @@
           {
             "use": "official",
             "family": "Parisian75",
-            "given": [
-              "Celia938",
-              "Latrina689"
-            ],
-            "prefix": [
-              "Mrs."
-            ]
+            "given": ["Celia938", "Latrina689"],
+            "prefix": ["Mrs."]
           },
           {
             "use": "maiden",
             "family": "Bode78",
-            "given": [
-              "Celia938",
-              "Latrina689"
-            ],
-            "prefix": [
-              "Mrs."
-            ]
+            "given": ["Celia938", "Latrina689"],
+            "prefix": ["Mrs."]
           }
         ],
         "gender": "female",
@@ -134,9 +122,7 @@
         "resourceType": "AllergyIntolerance",
         "id": "f9782680-62ea-90d3-0b5e-b4e4ffdc1b7d",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance"]
         },
         "clinicalStatus": {
           "coding": [
@@ -155,9 +141,7 @@
           ]
         },
         "type": "allergy",
-        "category": [
-          "environment"
-        ],
+        "category": ["environment"],
         "criticality": "low",
         "code": {
           "coding": [
@@ -185,9 +169,7 @@
         "resourceType": "AllergyIntolerance",
         "id": "f9782680-62ea-90d3-2e80-349a30a6b69e",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance"]
         },
         "clinicalStatus": {
           "coding": [
@@ -206,9 +188,7 @@
           ]
         },
         "type": "allergy",
-        "category": [
-          "environment"
-        ],
+        "category": ["environment"],
         "criticality": "low",
         "code": {
           "coding": [
@@ -236,9 +216,7 @@
         "resourceType": "AllergyIntolerance",
         "id": "f9782680-62ea-90d3-3a6f-5495eaf202ec",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance"]
         },
         "clinicalStatus": {
           "coding": [
@@ -257,9 +235,7 @@
           ]
         },
         "type": "allergy",
-        "category": [
-          "environment"
-        ],
+        "category": ["environment"],
         "criticality": "low",
         "code": {
           "coding": [
@@ -319,9 +295,7 @@
         "resourceType": "AllergyIntolerance",
         "id": "f9782680-62ea-90d3-b719-681a363df48b",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance"]
         },
         "clinicalStatus": {
           "coding": [
@@ -340,9 +314,7 @@
           ]
         },
         "type": "allergy",
-        "category": [
-          "food"
-        ],
+        "category": ["food"],
         "criticality": "low",
         "code": {
           "coding": [
@@ -402,9 +374,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-8f43-ad688ce6db14",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "active",
         "intent": "order",
@@ -1255,9 +1225,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-4669-94ae836d221d",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -1368,9 +1336,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-a319-c352e49c5a15",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -1425,9 +1391,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-f6aa-addc257db1f5",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -1476,9 +1440,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-afb9-4690959a941c",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -1523,9 +1485,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-3a36-94be05f3c7e2",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -1570,9 +1530,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-5534-6975a1f61b30",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -1611,9 +1569,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-6466-cc4fc0fd1bfa",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -1652,9 +1608,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-1d8b-9842a5d95f85",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -1693,9 +1647,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-c363-4fd2581f5349",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -1734,9 +1686,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-4d81-a59d3fc8e359",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -1847,9 +1797,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-8904-b4490deaa965",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -1891,9 +1839,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-f5f3-08a4bc45ce68",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -1932,9 +1878,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-998e-b03987fa1a30",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2035,9 +1979,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-bd17-9fc1df58307e",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2076,9 +2018,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-fa7a-d55b3daa68cc",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2117,9 +2057,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-fe2d-da53238cd082",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2158,9 +2096,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-c910-49855d2a5345",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2199,9 +2135,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-66ee-ed177b8142f0",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -2312,9 +2246,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-0114-2ada6f405f1a",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2359,9 +2291,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-571b-cb25473e81b3",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -2403,9 +2333,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-5d0c-d3c15f3c786b",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2444,9 +2372,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-bbd2-49a4c7bda480",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2485,9 +2411,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-5356-838031470c2e",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2718,9 +2642,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-b0ac-b69bb4b03753",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2765,9 +2687,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-f53c-19660afc15a8",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2812,9 +2732,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-329e-cad51d333975",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2859,9 +2777,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-6ecb-d163659d7541",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -2906,9 +2822,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-9c2c-538dfc82f9ac",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3077,9 +2991,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-a7e6-de3d6b2d3a1a",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3118,9 +3030,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-05da-039c039104ef",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3159,9 +3069,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-ec23-5cdc684890db",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3200,9 +3108,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-b71c-477000e448f3",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3241,9 +3147,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-88ad-1632240e74bf",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3282,9 +3186,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-0ed9-61653d5c5bf1",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3329,9 +3231,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-abfd-0e39bb05dff9",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3376,9 +3276,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-d8b6-03421190beca",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3423,9 +3321,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-d3f4-1cd883bc31d0",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3470,9 +3366,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-913e-f8956b6616af",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3517,9 +3411,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-db3e-c5ff75c876ac",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3558,9 +3450,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-13d0-15d67e79da07",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3605,9 +3495,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-118f-994952774aaf",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3652,9 +3540,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-02c6-73cf4c22452f",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3699,9 +3585,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-3df6-eb23e094b840",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3746,9 +3630,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-46b8-9d1d34c1f1ec",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -3859,9 +3741,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-5011-10bfb2763825",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3906,9 +3786,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-96a7-075a8aaa97b2",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -3953,9 +3831,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-f010-634e990b9190",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4124,9 +4000,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-b7c8-5ba347d0f2d2",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4165,9 +4039,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-5473-7732a160b1d8",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4206,9 +4078,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-9d81-2f902d36ecea",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4247,9 +4117,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-c819-352412c05a53",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4300,9 +4168,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-ed72-05c85e6ee8e0",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4353,9 +4219,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-d83a-3794dd2e10e3",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4406,9 +4270,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-0804-9ed3abe568c1",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4459,9 +4321,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-ad2d-de4a52a0d822",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4512,9 +4372,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-85ea-40896f232e83",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4565,9 +4423,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-f172-361ec046c385",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4612,9 +4468,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-8ce9-8b56b5862958",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -4656,9 +4510,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-5283-3313b66efbfd",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4759,9 +4611,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-45c8-c508b1d19832",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4806,9 +4656,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-ac28-a805672f5282",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4853,9 +4701,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-c0f2-c5094b15f109",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4900,9 +4746,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-736f-d83a7c0360c2",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4947,9 +4791,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-6d7c-60930600ed5b",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -4994,9 +4836,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-a45e-f69e5c13df01",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5041,9 +4881,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-0a50-329a790286be",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5088,9 +4926,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-a336-6a493e16f8f3",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5135,9 +4971,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-f98e-ba48fbb5f3ab",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5182,9 +5016,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-929b-f3dee7eb60dc",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5229,9 +5061,7 @@
         "resourceType": "MedicationRequest",
         "id": "f9782680-62ea-90d3-7e35-558e937840b1",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"]
         },
         "status": "completed",
         "intent": "order",
@@ -5273,9 +5103,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-120a-db8c9d90f353",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5314,9 +5142,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-e95a-954f6a30e23c",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5361,9 +5187,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-567a-98ec73a7ade3",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5408,9 +5232,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-f409-f3bc277f3f16",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5455,9 +5277,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-eaf1-119620ede36b",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5502,9 +5322,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-8e66-292d46c8f80c",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5733,9 +5551,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-4840-0c478bfcfc9f",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5774,9 +5590,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-9c00-4d0fabc6b5fe",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5815,9 +5629,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-031e-c3c36eb4a321",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5856,9 +5668,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-f694-9332b1b2846d",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5897,9 +5707,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-4ade-52f14d06ac1c",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5944,9 +5752,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-e885-ead3e8541de9",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -5991,9 +5797,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-70f2-c7780a3e753c",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -6038,9 +5842,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-c6df-7c5a976c8d2e",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -6085,9 +5887,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-a145-5e3c10d65ae3",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -6132,9 +5932,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-790e-322ab30ec49c",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -6173,9 +5971,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-4b49-3be2269a025f",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -6220,9 +6016,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-7a50-48b796e7aa1f",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -6267,9 +6061,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-c546-995fcf65f526",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -6314,9 +6106,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-b034-345499279d94",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -6417,9 +6207,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-907e-33f468f87561",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {
@@ -6464,9 +6252,7 @@
         "resourceType": "Procedure",
         "id": "f9782680-62ea-90d3-99f2-f3149c6c0910",
         "meta": {
-          "profile": [
-            "http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"
-          ]
+          "profile": ["http://hl7.org/fhir/us/core/StructureDefinition/us-core-procedure"]
         },
         "status": "completed",
         "code": {

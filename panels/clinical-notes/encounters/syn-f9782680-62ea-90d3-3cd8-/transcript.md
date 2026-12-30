@@ -10,7 +10,7 @@
 
 **Patient:** Well... my friend Monique, she swears by this CoQ10. She is eighty-one and she dances at every wedding. I bought a bottle at the pharmacy, but I haven't opened it. Oh, and Monique just redid her whole garden — you should see the hydrangeas, my mother had hydrangeas just like—
 
-**Clinician:** *(gently)* Hydrangeas sound lovely — I'll come back to the garden in a moment. *(a knock at the door — the clinician apologizes, signs a slip, sets it aside.)* Sorry about that. So the CoQ10 — you haven't taken any of it yet?
+**Clinician:** _(gently)_ Hydrangeas sound lovely — I'll come back to the garden in a moment. _(a knock at the door — the clinician apologizes, signs a slip, sets it aside.)_ Sorry about that. So the CoQ10 — you haven't taken any of it yet?
 
 **Patient:** Not one. It is still in the bag with the receipt.
 
