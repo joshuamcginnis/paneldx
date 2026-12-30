@@ -9,7 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -984,14 +984,14 @@ export function buildProgram(): Command {
           const encDir = join(dir, "encounters", enc.id);
           for (const rel of readdirSync(encDir, { recursive: true }) as string[]) {
             const content = readFileSync(join(encDir, rel), "utf8");
-            totalBytes += content.length;
+            totalBytes += Buffer.byteLength(content, "utf8");
             encounterFiles[`encounters/${enc.id}/${rel}`] = content;
           }
         }
         const MAX_CONTENT_BYTES = 100_000;
         if (totalBytes > MAX_CONTENT_BYTES) {
           throw new CliError(
-            `panel encounter content is ${(totalBytes / 1000).toFixed(0)}KB (cap ${MAX_CONTENT_BYTES / 1000}KB) — modify v0 is for small panels; edit by hand`,
+            `panel encounter content is ${(totalBytes / 1000).toFixed(0)}KB (cap ${MAX_CONTENT_BYTES / 1000}KB, incl. inlined prompts) — modify v0 is for small panels; edit by hand`,
           );
         }
 
@@ -1018,6 +1018,24 @@ export function buildProgram(): Command {
         try {
           const stagedPanelDir = join(staging, draft.id);
           const files = materializeDraft(draft);
+
+          // provenance: pre-existing encounters keep their origin/reviewStatus;
+          // only genuinely NEW encounters are tagged generated/unreviewed
+          const oldProvenance = new Map(
+            panel.encounters.map((e) => [e.id, { origin: e.origin, reviewStatus: e.reviewStatus }]),
+          );
+          const { parse: parseYaml } = await import("yaml");
+          for (const [rel, content] of files) {
+            const match = /^encounters\/([^/]+)\/encounter\.yaml$/.exec(rel);
+            if (!match) continue;
+            const old = oldProvenance.get(match[1]!);
+            if (!old) continue;
+            const parsed = parseYaml(content) as Record<string, unknown>;
+            parsed.origin = old.origin;
+            parsed.reviewStatus = old.reviewStatus;
+            files.set(rel, stringify(parsed));
+          }
+
           for (const [rel, content] of files) {
             const target = join(stagedPanelDir, rel);
             mkdirSync(dirname(target), { recursive: true });
@@ -1051,56 +1069,151 @@ export function buildProgram(): Command {
           const addedEncs = [...newEncs].filter((id) => !oldEncs.has(id));
           const removedEncs = [...oldEncs].filter((id) => !newEncs.has(id));
 
+          // per-encounter threshold-override diffs (e.g. ortho-0001's hard gates)
+          const oldOverrides = new Map<string, number | undefined>(
+            panel.encounters.flatMap((e) =>
+              e.checks.map((c) => [`${e.id}/${c.id}`, c.threshold] as const),
+            ),
+          );
+          const overrideChanges = draft.encounters.flatMap((e) =>
+            e.checks
+              .filter((c) => {
+                const key = `${e.id}/${c.id}`;
+                const old = oldOverrides.get(key);
+                return old !== c.threshold && (old !== undefined || c.threshold !== undefined);
+              })
+              .map(
+                (c) =>
+                  `${e.id}/${c.id}: ${oldOverrides.get(`${e.id}/${c.id}`) ?? "(default)"} → ${c.threshold ?? "(default)"}`,
+              ),
+          );
+          // manifest-level diffs (name/task/defaults/scoreRange)
+          const manifestChanges: string[] = [];
+          if (panel.manifest.name !== draft.name)
+            manifestChanges.push(`name: ${panel.manifest.name} → ${draft.name}`);
+          if (panel.manifest.task !== draft.task)
+            manifestChanges.push(`task: ${panel.manifest.task} → ${draft.task}`);
+          for (const [id, c] of newChecks) {
+            const old = oldChecks.get(id);
+            const oldRange =
+              old && "scoreRange" in old
+                ? (old as { scoreRange?: number[] }).scoreRange
+                : undefined;
+            const newRange =
+              "scoreRange" in c ? (c as { scoreRange?: number[] }).scoreRange : undefined;
+            if (JSON.stringify(oldRange) !== JSON.stringify(newRange)) {
+              manifestChanges.push(
+                `scoreRange ${id}: ${JSON.stringify(oldRange)} → ${JSON.stringify(newRange)}`,
+              );
+            }
+          }
+
           console.log("\ndiff:");
           for (const t of thresholdChanges) console.log(`  ~ threshold ${t}`);
+          for (const t of overrideChanges) console.log(`  ~ override ${t}`);
+          for (const t of manifestChanges) console.log(`  ~ ${t}`);
           for (const id of addedChecks) console.log(`  + check ${id}`);
           for (const id of removedChecks) console.log(`  - check ${id}`);
           for (const id of addedEncs) console.log(`  + encounter ${id}`);
           for (const id of removedEncs) console.log(`  - encounter ${id}`);
           if (
             thresholdChanges.length +
+              overrideChanges.length +
+              manifestChanges.length +
               addedChecks.length +
               removedChecks.length +
               addedEncs.length +
               removedEncs.length ===
             0
           ) {
-            console.log("  (no structural changes; content may still differ)");
+            console.log("  (no structural changes)");
           }
+          // unconditional: the preview cannot see content edits
+          console.log(
+            "  note: prompt text, transcripts, FHIR, and YAML comments are regenerated — content-level changes are NOT shown above",
+          );
           if (!opts.yes) {
             console.log("\nre-run with --yes to apply");
             return;
           }
 
           // atomic, surgical apply:
-          // 1. backup = rename dir aside (same filesystem; restore on any failure)
+          // 1. backup = rename dir aside (same filesystem; restore on any failure).
+          //    NOTE: a kill between rename and completion leaves <dir>.bak-<pid> —
+          //    recover with `mv <dir>.bak-<pid> <dir>`.
           // 2. dir = backup MINUS panel.yaml/prompts/encounters (gold/, README, and
-          //    everything else is preserved verbatim), PLUS draft's versions
+          //    everything else preserved verbatim), PLUS draft's versions; unknown
+          //    files inside KEPT encounter dirs are also preserved.
           const backupDir = `${dir}.bak-${process.pid}`;
+          if (existsSync(backupDir)) {
+            throw new CliError(
+              `stale backup ${backupDir} exists (interrupted earlier apply?) — inspect it, then restore with \`mv "${backupDir}" "${dir}"\` or delete it`,
+              2,
+            );
+          }
           renameSync(dir, backupDir);
+          const KNOWN_ENCOUNTER_FILES = new Set([
+            "encounter.yaml",
+            "transcript.md",
+            "fhir.json",
+            "reference.md",
+          ]);
           try {
             mkdirSync(dir, { recursive: true });
-            for (const rel of readdirSync(backupDir, { recursive: true }) as string[]) {
+            for (const dirent of readdirSync(backupDir, { recursive: true, withFileTypes: true })) {
+              const rel = dirent.name.split(sep).join("/");
               if (
                 rel === "panel.yaml" ||
                 rel.startsWith("prompts/") ||
                 rel.startsWith("encounters/")
               )
                 continue;
+              if (!dirent.isFile()) continue; // dirs are created on demand (EISDIR fix)
               const to = join(dir, rel);
               mkdirSync(dirname(to), { recursive: true });
-              cpSync(join(backupDir, rel), to);
+              cpSync(join(backupDir, dirent.name), to);
             }
-            writeFileSync(join(dir, "panel.yaml"), files.get("panel.yaml") ?? "");
+            writeFileSync(join(dir, "panel.yaml"), files.get("panel.yaml")!);
             for (const [rel, content] of files) {
               if (rel === "panel.yaml") continue;
               const target = join(dir, rel);
               mkdirSync(dirname(target), { recursive: true });
               writeFileSync(target, content);
             }
+            // preserve unknown files inside KEPT encounter dirs (draft round-trips
+            // only the 4 known files per encounter)
+            for (const encId of draft.encounters.map((e) => e.id)) {
+              const backupEncDir = join(backupDir, "encounters", encId);
+              if (!existsSync(backupEncDir)) continue;
+              for (const dirent of readdirSync(backupEncDir, {
+                recursive: true,
+                withFileTypes: true,
+              })) {
+                if (!dirent.isFile()) continue;
+                const rel = dirent.name.split(sep).join("/");
+                if (KNOWN_ENCOUNTER_FILES.has(rel)) continue;
+                const to = join(dir, "encounters", encId, rel);
+                mkdirSync(dirname(to), { recursive: true });
+                cpSync(join(backupEncDir, dirent.name), to);
+              }
+            }
           } catch (e) {
+            // same footgun guard as generate --force
+            if (
+              dir === resolve(".") ||
+              dir === resolve("panels") ||
+              dir === (process.env.HOME ?? "")
+            ) {
+              throw new CliError(`refusing to clean ${dir} during failed-apply recovery`, 2);
+            }
             rmSync(dir, { recursive: true, force: true });
-            renameSync(backupDir, dir);
+            try {
+              renameSync(backupDir, dir);
+            } catch (restoreError) {
+              throw new CliError(
+                `apply failed AND restore failed — your panel is intact at ${backupDir}; restore with \`mv "${backupDir}" "${dir}"\`: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`,
+              );
+            }
             throw new CliError(
               `apply failed — original panel restored: ${e instanceof Error ? e.message : String(e)}`,
             );
