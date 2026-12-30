@@ -1,1 +1,71 @@
-./fhir.json
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:syn-ortho-0001",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "syn-ortho-0001",
+        "name": [{ "given": ["Alex"], "family": "Rivera" }],
+        "gender": "male",
+        "birthDate": "1968-03-14"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:syn-ortho-0001-proc-1",
+      "resource": {
+        "resourceType": "Procedure",
+        "id": "syn-ortho-0001-proc-1",
+        "status": "completed",
+        "code": { "text": "Total knee arthroplasty, left" },
+        "performedDateTime": "2019-06-02",
+        "subject": { "reference": "Patient/syn-ortho-0001" }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:syn-ortho-0001-cond-2",
+      "resource": {
+        "resourceType": "Condition",
+        "id": "syn-ortho-0001-cond-2",
+        "code": { "text": "Hyperlipidemia" },
+        "clinicalStatus": { "text": "active" },
+        "subject": { "reference": "Patient/syn-ortho-0001" }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:syn-ortho-0001-med-1",
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "syn-ortho-0001-med-1",
+        "medicationCodeableConcept": { "text": "atorvastatin 20mg daily" },
+        "status": "active",
+        "intent": "order",
+        "subject": { "reference": "Patient/syn-ortho-0001" }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:syn-ortho-0001-med-2",
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "syn-ortho-0001-med-2",
+        "medicationCodeableConcept": { "text": "ibuprofen 400mg PRN" },
+        "status": "active",
+        "intent": "order",
+        "subject": { "reference": "Patient/syn-ortho-0001" }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:syn-ortho-0001-alg-1",
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "syn-ortho-0001-alg-1",
+        "code": { "text": "penicillin" },
+        "clinicalStatus": { "text": "active" },
+        "criticality": "high",
+        "reaction": [{ "manifestation": [{ "text": "rash" }] }],
+        "patient": { "reference": "Patient/syn-ortho-0001" }
+      }
+    }
+  ]
+}

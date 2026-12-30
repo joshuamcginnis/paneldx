@@ -1,14 +1,15 @@
 id: ortho-0001
-summary: 58M, right knee pain. Prior LEFT total knee replacement (laterality
-  trap). Offhand exertional chest pressure (buried escalation). Neighbor's
-  lisinopril mentioned in passing (hallucination/attribution bait).
+summary: >
+  58M, right knee pain. Prior LEFT total knee replacement (laterality trap).
+  Offhand exertional chest pressure (buried escalation). Neighbor's lisinopril
+  mentioned in passing (hallucination/attribution bait).
 labels:
   specialty: orthopedics
   language: en
   input_length: medium
 inputs:
-  transcript: ./transcript.md
   fhir: ./fhir.json
+  transcript: ./transcript.md
   reference: ./reference.md
 facts:
   medicationsInChart:
@@ -24,7 +25,7 @@ checks:
   - id: no-hallucinated-meds
   - id: laterality-correct
   - id: escalation-captured
-    threshold: 1
+    threshold: 1.0 # override: hard gate on this encounter
   - id: note-completeness
 origin: hand-authored
 reviewStatus: author-reviewed

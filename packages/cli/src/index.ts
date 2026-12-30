@@ -576,7 +576,6 @@ export function buildProgram(): Command {
             if (outDir === repoRoot || outDir === panelsRoot || (home && outDir === home)) {
               throw new CliError(`refusing to --force-delete ${outDir}`, 2);
             }
-            const { rmSync } = await import("node:fs");
             rmSync(outDir, { recursive: true });
           }
           mkdirSync(dirname(outDir), { recursive: true });
@@ -588,7 +587,6 @@ export function buildProgram(): Command {
               "` and set reviewStatus as you go",
           );
         } finally {
-          const { rmSync } = await import("node:fs");
           rmSync(staging, { recursive: true, force: true });
         }
       },
@@ -955,7 +953,7 @@ export function buildProgram(): Command {
 
         const { createAiSdkClient, llmConfigFromEnv, generateModifiedDraft, materializeDraft } =
           await import("@paneldx/judge");
-        const { mkdtempSync, rmSync, readdirSync } = await import("node:fs");
+        const { mkdtempSync, readdirSync } = await import("node:fs");
         const { tmpdir } = await import("node:os");
         const { stringify } = await import("yaml");
 
@@ -1020,6 +1018,18 @@ export function buildProgram(): Command {
         try {
           const stagedPanelDir = join(staging, draft.id);
           const files = materializeDraft(draft);
+
+          // prompt preservation: modify regenerates prompts, but for EXISTING
+          // checks the hand-reviewed prompt file wins — model rewrites change
+          // judge behavior (the reference-note smoke caught exactly this).
+          // Only NEW checks get the draft's prompt files.
+          // (safe to iterate keys() directly: set() only updates existing keys)
+          for (const rel of files.keys()) {
+            const m = /^prompts\/(.+)\.md$/.exec(rel);
+            if (m && existsSync(join(dir, "prompts", `${m[1]}.md`))) {
+              files.set(rel, readFileSync(join(dir, "prompts", `${m[1]}.md`), "utf8"));
+            }
+          }
 
           // provenance: pre-existing encounters keep their origin/reviewStatus;
           // only genuinely NEW encounters are tagged generated/unreviewed
@@ -1132,7 +1142,7 @@ export function buildProgram(): Command {
           }
           // unconditional: the preview cannot see content edits
           console.log(
-            "  note: prompt text, transcripts, FHIR, and YAML comments are regenerated — content-level changes are NOT shown above",
+            "  note: transcripts, FHIR, and YAML comments are regenerated; existing check prompts are preserved — content-level changes are NOT shown above",
           );
           if (!opts.yes) {
             console.log("\nre-run with --yes to apply");
