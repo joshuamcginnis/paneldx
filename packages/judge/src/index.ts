@@ -7,3 +7,4 @@ export * from "./rubric/rubric.ts";
 export * from "./runner.ts";
 export * from "./calibrate.ts";
 export * from "./gate.ts";
+export * from "./mutate.ts";

@@ -1,12 +1,20 @@
 #!/usr/bin/env node
 /** paneldx CLI. Usage: node packages/cli/src/index.ts <command> [args] */
-import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
   formatDiagnostics,
   hasErrors,
+  parseJsonl,
   toJsonl,
   validatePanel,
   type ValidatedPanel,
@@ -262,7 +270,6 @@ export function buildProgram(): Command {
         updateBaseline?: string;
       }) => {
         const { diffRuns, formatGateReport, PanelMismatchError } = await import("@paneldx/judge");
-        const { parseJsonl } = await import("@paneldx/core");
 
         const readResults = (path: string) => {
           try {
@@ -307,40 +314,170 @@ export function buildProgram(): Command {
     );
 
   program
-    .command("emit")
-    .description("emit a panel into a runner-native format")
-    .argument("<runner>", "target runner (promptfoo)")
+    .command("mutate")
+    .description("mutation suite + stability runs: is the gate actually catching degradations?")
     .argument("<panel-dir>", "path to the panel directory")
     .option(
       "--taxonomy <path>",
       "path to taxonomy.yaml (default: ../../taxonomy.yaml from the panel)",
     )
-    .option("--out <path>", "output path (default: .paneldx/promptfooconfig.yaml)")
-    .action((runner: string, panelDir: string, opts: { taxonomy?: string; out?: string }) => {
-      if (runner !== "promptfoo")
-        throw new CliError(`unknown runner "${runner}" (supported: promptfoo)`, 2);
-      const dir = resolve(panelDir);
-      const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
+    .option(
+      "--modes <list>",
+      "comma-separated degradation modes (default: laterality,escalation,medication,prompt,context,canned-bad)",
+    )
+    .option("--stability <n>", "stability runs of the undegraded SUT (default 5)")
+    .option("--port-base <n>", "first port for spawned demo-sut instances (default 8900)")
+    .option(
+      "--baseline <path>",
+      "baseline results.jsonl (default: .paneldx/baseline.jsonl; seeded if missing)",
+    )
+    .action(
+      async (
+        panelDir: string,
+        opts: {
+          taxonomy?: string;
+          modes?: string;
+          stability?: string;
+          portBase?: string;
+          baseline?: string;
+        },
+      ) => {
+        const dir = resolve(panelDir);
+        const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
 
-      const outPath = resolve(opts.out ?? ".paneldx/promptfooconfig.yaml");
-      // adapters are dumb translators; dynamic import keeps them out of the hot path
-      return import("@paneldx/adapters").then(({ emitPromptfooConfig }) => {
-        const { yaml, harnessOnly } = emitPromptfooConfig(panel);
-        mkdirSync(dirname(outPath), { recursive: true });
-        writeFileSync(outPath, yaml);
-        console.log(`wrote ${outPath}`);
-        if (harnessOnly.length > 0) {
-          console.log(
-            `note: ${harnessOnly.length} deterministic check(s) are harness-only (run them via paneldx):`,
-          );
-          for (const id of harnessOnly) console.log(`  - ${id}`);
+        const {
+          createAiSdkClient,
+          llmConfigFromEnv,
+          runMutationSuite,
+          formatMutationReport,
+          runPanel,
+        } = await import("@paneldx/judge");
+        const { DEFAULT_MODES } = await import("@paneldx/judge");
+        const { spawn } = await import("node:child_process");
+
+        let env;
+        try {
+          env = llmConfigFromEnv(panel.manifest.defaults?.judgeModel);
+        } catch (e) {
+          throw new CliError(e instanceof Error ? e.message : String(e));
         }
-        console.log(`next: promptfoo eval -c ${outPath} --grader <your-grading-provider>`);
-        console.log(
-          "(llm-rubric asserts need a grading provider; SUT endpoint defaults to http://127.0.0.1:8787, override via SUT_URL)",
-        );
-      });
-    });
+        const llm = {
+          client: createAiSdkClient({
+            apiKey: env.apiKey,
+            baseURL: env.baseURL,
+            prices: env.prices,
+          }),
+          model: env.model,
+          temperature: panel.manifest.defaults?.judgeTemperature ?? 0,
+        };
+
+        const demoSutPath = resolve(import.meta.dirname, "../../../examples/demo-sut/src/index.ts");
+        const portBase = opts.portBase ? Number(opts.portBase) : 8900;
+        if (!Number.isInteger(portBase) || portBase <= 0)
+          throw new CliError(`invalid --port-base: "${opts.portBase}"`, 2);
+
+        const modes = opts.modes ? opts.modes.split(",").map((m) => m.trim()) : [...DEFAULT_MODES];
+        const KNOWN_MODES: readonly string[] = DEFAULT_MODES;
+        for (const m of modes) {
+          if (!KNOWN_MODES.includes(m))
+            throw new CliError(`unknown mode "${m}" (known: ${KNOWN_MODES.join(", ")})`, 2);
+        }
+
+        let stabilityRuns: number | undefined;
+        if (opts.stability !== undefined) {
+          stabilityRuns = Number(opts.stability);
+          if (!Number.isInteger(stabilityRuns) || stabilityRuns < 0)
+            throw new CliError(`invalid --stability: "${opts.stability}" (integer >= 0)`, 2);
+        }
+
+        const spawnSut = async (mode: string | null, port: number) => {
+          // canned-bad is a canned-output mutant (mock mode); others are live-mode degradations
+          const args =
+            mode === "canned-bad"
+              ? [demoSutPath, "--mode", "mock", "--mock-note", "bad", "--port", String(port)]
+              : [
+                  demoSutPath,
+                  "--mode",
+                  "live",
+                  "--port",
+                  String(port),
+                  ...(mode ? ["--degrade", mode] : []),
+                ];
+          const child = spawn(process.execPath, args, { stdio: "ignore", env: process.env });
+          const url = `http://127.0.0.1:${port}`;
+          const stop = (): Promise<void> => {
+            // guard: child may have already exited (once("exit") would hang forever)
+            if (child.exitCode !== null || child.killed) return Promise.resolve();
+            return new Promise<void>((r) => (child.kill(), child.once("exit", () => r())));
+          };
+          const expectedMode = mode === "canned-bad" ? "mock" : "live";
+          const expectedDegrade = mode === null || mode === "canned-bad" ? "none" : mode;
+          for (let i = 0; i < 30; i++) {
+            try {
+              const res = await fetch(`${url}/healthz`);
+              if (res.ok) {
+                // a STALE demo-sut from a crashed run can hold the port — verify identity
+                const health = (await res.json()) as { mode?: string; degrade?: string };
+                if (health.mode !== expectedMode || health.degrade !== expectedDegrade) {
+                  await stop();
+                  throw new CliError(
+                    `port ${port} is held by a stale demo-sut (mode=${health.mode}, degrade=${health.degrade}) — kill it and retry`,
+                  );
+                }
+                return { url, stop };
+              }
+            } catch (e) {
+              if (e instanceof CliError) throw e;
+              // not up yet
+            }
+            await new Promise((r) => setTimeout(r, 250));
+          }
+          await stop();
+          throw new CliError(`demo-sut failed to start on :${port} (mode=${mode ?? "none"})`);
+        };
+
+        // baseline: --baseline path, default .paneldx/baseline.jsonl; seed if missing
+        const baselinePath = resolve(opts.baseline ?? ".paneldx/baseline.jsonl");
+        let baseline;
+        if (existsSync(baselinePath)) {
+          baseline = parseJsonl(readFileSync(baselinePath, "utf8"));
+          console.log(`baseline: ${baselinePath}`);
+        } else {
+          console.log("no baseline — seeding from an undegraded run first");
+          const sut = await spawnSut(null, portBase - 1);
+          try {
+            const out = await runPanel(panel, { sutUrl: sut.url, llm });
+            // asymmetric-deflation guard: a baseline with failures can never regress
+            if (out.run.totals.failed > 0 || out.run.totals.errors > 0) {
+              throw new CliError(
+                "undegraded SUT failed its own baseline run (judge variance?) — re-run or fix before mutating",
+              );
+            }
+            const lines = [out.run, ...out.checks];
+            mkdirSync(dirname(baselinePath), { recursive: true });
+            // atomic seed write (same tmp+rename pattern as gate --update-baseline)
+            const tmp = `${baselinePath}.tmp-${process.pid}`;
+            writeFileSync(tmp, toJsonl(lines));
+            renameSync(tmp, baselinePath);
+            baseline = parseJsonl(toJsonl(lines));
+            console.log(`baseline seeded: ${baselinePath}`);
+          } finally {
+            await sut.stop();
+          }
+        }
+
+        const report = await runMutationSuite({
+          panel,
+          baseline,
+          llm,
+          spawnSut,
+          modes,
+          ...(stabilityRuns !== undefined ? { stabilityRuns } : {}),
+          portBase,
+        });
+        console.log(formatMutationReport(report));
+      },
+    );
 
   for (const cmd of ["generate", "cases"] as const) {
     program

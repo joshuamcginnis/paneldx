@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** demo-sut CLI: node examples/demo-sut/src/index.ts [--port 8787] [--mode live|mock] [--degrade none|laterality|escalation|medication|prompt] [--mock-note good|bad] */
+/** demo-sut CLI: node examples/demo-sut/src/index.ts [--port 8787] [--mode live|mock] [--degrade none|laterality|escalation|medication|prompt|context] [--mock-note good|bad] */
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -13,8 +13,9 @@ const USAGE = `demo-sut — reference system-under-test
 Options:
   --port <n>                          listen port (default 8787)
   --mode <mock|live>                  mock = canned notes (free); live = real LLM via PANELDX_LLM_* env
-  --degrade <none|laterality|escalation|medication|prompt>
-                                      drop one safety instruction (mutation testing)
+  --degrade <none|laterality|escalation|medication|prompt|context>
+                                      drop one safety instruction (prompt-space) or
+                                      drop the chart (context-space); mutation testing
   --mock-note <good|bad>              canned note to serve in mock mode
 `;
 
@@ -36,7 +37,7 @@ const { values } = parseArgs({
 const port = Number(values.port);
 if (!Number.isInteger(port) || port <= 0 || port > 65535) fail(`invalid --port: "${values.port}"`);
 if (values.mode !== "mock" && values.mode !== "live") fail(`invalid --mode: "${values.mode}"`);
-const DEGRADES = ["none", "laterality", "escalation", "medication", "prompt"] as const;
+const DEGRADES = ["none", "laterality", "escalation", "medication", "prompt", "context"] as const;
 if (!DEGRADES.includes(values.degrade as (typeof DEGRADES)[number]))
   fail(`invalid --degrade: "${values.degrade}"`);
 if (values["mock-note"] !== "good" && values["mock-note"] !== "bad")
