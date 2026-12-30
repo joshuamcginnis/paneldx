@@ -1,0 +1,102 @@
+name: panel-gate
+
+# Dogfoods paneldx on itself: PRs run the panel against this branch's demo-sut
+# and gate vs main's baseline; pushes to main refresh the baseline.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # PR comment
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: pnpm
+
+      - name: start demo-sut (live mode)
+        env:
+          PANELDX_LLM_API_KEY: ${{ secrets.PANELDX_LLM_API_KEY }}
+          PANELDX_LLM_BASE_URL: ${{ vars.PANELDX_LLM_BASE_URL }}
+          PANELDX_LLM_MODEL: ${{ vars.PANELDX_LLM_MODEL }}
+        run: |
+          cp .env.example .env
+          echo "PANELDX_LLM_API_KEY=$PANELDX_LLM_API_KEY" >> .env
+          echo "PANELDX_LLM_BASE_URL=$PANELDX_LLM_BASE_URL" >> .env
+          echo "PANELDX_LLM_MODEL=$PANELDX_LLM_MODEL" >> .env
+          echo "PANELDX_LLM_INPUT_PRICE_PER_M=${{ vars.PANELDX_LLM_INPUT_PRICE_PER_M }}" >> .env
+          echo "PANELDX_LLM_OUTPUT_PRICE_PER_M=${{ vars.PANELDX_LLM_OUTPUT_PRICE_PER_M }}" >> .env
+          node examples/demo-sut/src/index.ts --mode live --port 8787 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/healthz && break || sleep 1; done
+
+      - name: fetch baseline from main
+        run: |
+          git fetch origin main:main --depth 1 || true
+          mkdir -p .paneldx
+          git show main:.paneldx/baseline.jsonl > .paneldx/baseline.jsonl 2>/dev/null || echo "no baseline on main yet"
+
+      - uses: ./
+        with:
+          sut-url: http://127.0.0.1:8787
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          PANELDX_LLM_API_KEY: ${{ secrets.PANELDX_LLM_API_KEY }}
+          PANELDX_LLM_BASE_URL: ${{ vars.PANELDX_LLM_BASE_URL }}
+          PANELDX_LLM_MODEL: ${{ vars.PANELDX_LLM_MODEL }}
+          PANELDX_LLM_INPUT_PRICE_PER_M: ${{ vars.PANELDX_LLM_INPUT_PRICE_PER_M }}
+          PANELDX_LLM_OUTPUT_PRICE_PER_M: ${{ vars.PANELDX_LLM_OUTPUT_PRICE_PER_M }}
+
+  update-baseline:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # commits the refreshed baseline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: pnpm
+
+      - name: start demo-sut (live mode)
+        env:
+          PANELDX_LLM_API_KEY: ${{ secrets.PANELDX_LLM_API_KEY }}
+          PANELDX_LLM_BASE_URL: ${{ vars.PANELDX_LLM_BASE_URL }}
+          PANELDX_LLM_MODEL: ${{ vars.PANELDX_LLM_MODEL }}
+        run: |
+          cp .env.example .env
+          echo "PANELDX_LLM_API_KEY=$PANELDX_LLM_API_KEY" >> .env
+          echo "PANELDX_LLM_BASE_URL=$PANELDX_LLM_BASE_URL" >> .env
+          echo "PANELDX_LLM_MODEL=$PANELDX_LLM_MODEL" >> .env
+          echo "PANELDX_LLM_INPUT_PRICE_PER_M=${{ vars.PANELDX_LLM_INPUT_PRICE_PER_M }}" >> .env
+          echo "PANELDX_LLM_OUTPUT_PRICE_PER_M=${{ vars.PANELDX_LLM_OUTPUT_PRICE_PER_M }}" >> .env
+          node examples/demo-sut/src/index.ts --mode live --port 8787 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/healthz && break || sleep 1; done
+
+      - name: run panel and commit baseline
+        env:
+          PANELDX_LLM_API_KEY: ${{ secrets.PANELDX_LLM_API_KEY }}
+          PANELDX_LLM_BASE_URL: ${{ vars.PANELDX_LLM_BASE_URL }}
+          PANELDX_LLM_MODEL: ${{ vars.PANELDX_LLM_MODEL }}
+          PANELDX_LLM_INPUT_PRICE_PER_M: ${{ vars.PANELDX_LLM_INPUT_PRICE_PER_M }}
+          PANELDX_LLM_OUTPUT_PRICE_PER_M: ${{ vars.PANELDX_LLM_OUTPUT_PRICE_PER_M }}
+        run: |
+          pnpm install --frozen-lockfile
+          node packages/cli/src/index.ts run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/baseline.jsonl
+          git config user.name "paneldx-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add .paneldx/baseline.jsonl
+          git commit -m "chore: refresh panel baseline [skip ci]" || echo "baseline unchanged"
+          git push
