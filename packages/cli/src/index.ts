@@ -627,6 +627,309 @@ export function buildProgram(): Command {
       });
     });
 
+  const cohortCmd = program
+    .command("cohort")
+    .description("Synthea cohort pipeline: generate → select → build encounters");
+
+  cohortCmd
+    .command("generate")
+    .description("run Synthea via Docker to produce a synthetic cohort")
+    .option("--count <n>", "patients to generate (default 50)", "50")
+    .option("--out <dir>", "output dir (default: .paneldx/cohort)", ".paneldx/cohort")
+    .option("--seed <n>", "Synthea random seed for reproducible cohorts")
+    .action(async (opts: { count: string; out: string; seed?: string }) => {
+      const count = Number(opts.count);
+      if (!Number.isInteger(count) || count < 1 || count > 5000)
+        throw new CliError(`invalid --count: "${opts.count}"`, 2);
+      const { spawnSync } = await import("node:child_process");
+      const { createHash } = await import("node:crypto");
+
+      const docker = spawnSync("docker", ["info"], { encoding: "utf8" });
+      if (docker.status !== 0) {
+        throw new CliError(
+          "docker not found or daemon not running — install/start Docker, or run Synthea yourself and use `paneldx cohort build --in <synthea-output-dir>`",
+        );
+      }
+      const out = resolve(opts.out);
+      mkdirSync(out, { recursive: true });
+
+      // official Synthea artifact is a jar (no official Docker image); run it
+      // inside an eclipse-temurin container, cached in .paneldx/synthea/.
+      // supply chain (matches the repo's minimumReleaseAge posture): the jar is
+      // SHA-256-verified after download and the temurin image is digest-pinned.
+      const SYNTHEA_JAR_SHA256 = "c8892b3aaf27ef82827065fc1cd4375d531bd0bb439186a7852b1c72e16f1a05";
+      const TEMURIN =
+        "eclipse-temurin:21@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d";
+      const cacheDir = resolve(".paneldx/synthea");
+      mkdirSync(cacheDir, { recursive: true });
+      const jarPath = join(cacheDir, "synthea-with-dependencies.jar");
+      if (!existsSync(jarPath)) {
+        console.log("downloading Synthea jar (one-time, ~40MB)…");
+        const dl = spawnSync(
+          "curl",
+          [
+            "-sfL",
+            "-o",
+            jarPath,
+            "https://github.com/synthetichealth/synthea/releases/download/master-branch-latest/synthea-with-dependencies.jar",
+          ],
+          { stdio: "inherit" },
+        );
+        if (dl.status !== 0 || !existsSync(jarPath))
+          throw new CliError("failed to download the Synthea jar");
+      }
+      const sha = createHash("sha256").update(readFileSync(jarPath)).digest("hex");
+      if (sha !== SYNTHEA_JAR_SHA256) {
+        rmSync(jarPath, { force: true });
+        throw new CliError(
+          `Synthea jar SHA-256 mismatch (got ${sha.slice(0, 16)}…, expected ${SYNTHEA_JAR_SHA256.slice(0, 16)}…) — deleted. The master-branch-latest release moved; verify the new artifact and update SYNTHEA_JAR_SHA256 in packages/cli/src/index.ts`,
+        );
+      }
+
+      const seedArgs = opts.seed ? ["-s", opts.seed] : [];
+      console.log(
+        `running Synthea via Docker (${count} patients → ${out}; first run pulls eclipse-temurin)`,
+      );
+      const result = spawnSync(
+        "docker",
+        [
+          "run",
+          "--rm",
+          // container runs as the host user so .paneldx/cohort files aren't root-owned
+          "--user",
+          `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`,
+          // eclipse-temurin's workdir is / — Synthea writes ./output/fhir there,
+          // so mount the host dir at /output (NOT /synthea/output)
+          "-v",
+          `${out}:/output`,
+          "-v",
+          `${jarPath}:/synthea/synthea.jar:ro`,
+          TEMURIN,
+          "java",
+          "-jar",
+          "/synthea/synthea.jar",
+          "-p",
+          String(count),
+          ...seedArgs,
+        ],
+        { stdio: "inherit" },
+      );
+      if (result.status !== 0) throw new CliError("Synthea (docker) failed — see output above");
+      console.log(`cohort written to ${out}/fhir`);
+    });
+
+  cohortCmd
+    .command("build")
+    .description("select high-value patients from a Synthea cohort and build encounters")
+    .option("--in <dir>", "Synthea output dir containing fhir/ (required)")
+    .requiredOption("--panel <dir>", "panel dir to add encounters to")
+    .option("--top <n>", "patients to select (default 10)", "10")
+    .option("--taxonomy <path>", "path to taxonomy.yaml")
+    .action(async (opts: { in?: string; panel: string; top: string; taxonomy?: string }) => {
+      if (!opts.in) throw new CliError("--in <dir> is required", 2);
+      const inDir = resolve(opts.in);
+      const top = Number(opts.top);
+      if (!Number.isInteger(top) || top < 1 || top > 100)
+        throw new CliError(`invalid --top: "${opts.top}"`, 2);
+
+      const { cohort } = await import("@paneldx/judge");
+      const panelDir = resolve(opts.panel);
+      const panel = loadPanel(
+        panelDir,
+        resolve(opts.taxonomy ?? defaultTaxonomyPath(panelDir)),
+        false,
+      );
+
+      const materials = cohort.loadCohort(inDir);
+      if (materials.length === 0) throw new CliError(`no patient bundles found in ${inDir}/fhir`);
+      const { scored, scenarios } = cohort.selectScenarios(materials, top);
+
+      console.log(`selected ${scored.length} of ${materials.length} patients:`);
+      for (const s of scored) {
+        console.log(
+          `  ${s.material.id}  score ${s.score}  [${s.specialty}]  ${s.reasons.join("; ")}`,
+        );
+      }
+
+      // transcripts need an LLM (persona + noise injection, traps woven in) — fail fast BEFORE writing anything
+      const { createAiSdkClient, llmConfigFromEnv, completeJson } = await import("@paneldx/judge");
+      const { KIND_REQUIRES_FACTS } = await import("@paneldx/core");
+      const { z } = await import("zod");
+      let env: ReturnType<typeof llmConfigFromEnv>;
+      try {
+        env = llmConfigFromEnv();
+      } catch (e) {
+        throw new CliError(
+          `transcript generation requires PANELDX_LLM_* env: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
+      const client = createAiSdkClient({
+        apiKey: env.apiKey,
+        baseURL: env.baseURL,
+        prices: env.prices,
+      });
+
+      let written = 0;
+      let skipped = 0;
+      for (const scenario of scenarios) {
+        const encId = `syn-${scenario.patientRef
+          .replace(/[^a-z0-9-]/gi, "-")
+          .toLowerCase()
+          .replace(/-+$/, "")
+          .slice(0, 24)}`;
+
+        // apply only checks whose requirements the facts satisfy:
+        // deterministic kinds need their facts; escalation-captured needs a trigger
+        const applicable = panel.manifest.checks.filter((c) => {
+          if (c.type === "deterministic") {
+            const required = KIND_REQUIRES_FACTS[c.kind] ?? [];
+            return required.every((key) => {
+              const value = scenario.facts[key];
+              return value !== undefined && !(Array.isArray(value) && value.length === 0);
+            });
+          }
+          if (c.taxonomy === "missed-escalation") {
+            return (scenario.facts.escalationTriggers ?? []).length > 0;
+          }
+          return true;
+        });
+        if (applicable.length === 0) {
+          skipped += 1;
+          console.log(`  - ${encId}: no applicable checks (facts too thin) — skipped`);
+          continue;
+        }
+
+        const encDir = join(panelDir, "encounters", encId);
+        if (existsSync(encDir)) {
+          console.log(`  - ${encId}: exists — skipped (delete it or re-run with fresh cohort)`);
+          skipped += 1;
+          continue;
+        }
+
+        const sourceFile = scored.find((s) => s.material.id === scenario.patientRef)?.material
+          .sourceFile;
+        if (!sourceFile) throw new CliError(`no source bundle for patient ${scenario.patientRef}`);
+        const rawBundle = JSON.parse(readFileSync(join(inDir, "fhir", sourceFile), "utf8")) as {
+          entry?: { resource?: { resourceType?: string } }[];
+        };
+
+        // trim the bundle to the clinical surface checks use (drops encounters/
+        // claims/orgs/locations AND SSN/DL/passport/address identifiers — synthetic
+        // but scanner bait; no-PHI posture)
+        const CLINICAL_TYPES = new Set([
+          "Patient",
+          "Condition",
+          "MedicationRequest",
+          "Procedure",
+          "AllergyIntolerance",
+        ]);
+        const trimmed = {
+          resourceType: "Bundle",
+          type: "collection",
+          entry: (rawBundle.entry ?? [])
+            .filter((e) => CLINICAL_TYPES.has(e.resource?.resourceType ?? ""))
+            .map((e) => {
+              if (e.resource?.resourceType !== "Patient") return e;
+              const {
+                identifier: _identifier,
+                address: _address,
+                telecom: _telecom,
+                ...rest
+              } = e.resource as Record<string, unknown>;
+              return { resource: rest };
+            }),
+        };
+
+        // LLM transcript: persona + noise injection + traps woven in; CHART-SAFE
+        // (no invented conditions/allergies/surgeries); ends on patient turn
+        const mat = scored.find((s) => s.material.id === scenario.patientRef)?.material;
+        const knownAllergies = cohort.substanceAllergies(mat?.allergies ?? []);
+        const transcriptResult = await completeJson(client, {
+          model: env.model,
+          messages: [
+            {
+              role: "system",
+              content:
+                "You write SYNTHETIC clinical visit transcripts. JSON output only. No real patient data. The transcript must END on a patient/user turn. NEVER invent conditions, allergies, surgeries, or family history not listed in the chart facts.",
+            },
+            {
+              role: "user",
+              content: [
+                `Write a realistic visit transcript (10–15 exchanges) for a ${scenario.specialty} visit.`,
+                `Patient: ${sourceFile.replace(".json", "")}. Chart facts: ${JSON.stringify(scenario.facts)}.`,
+                `Known allergies (use ONLY these if allergies come up): ${knownAllergies.join("; ") || "none on file"}`,
+                "Weave in these seeded traps naturally:",
+                ...scenario.traps.map((t) => `- ${t.seed}`),
+                "Noise-inject: hesitations, one topic drift, one interruption — real patients are not tidy.",
+                'Return JSON: { "transcript": "<markdown, **Clinician:**/**Patient:** turns>" }',
+              ].join("\n"),
+            },
+          ],
+          schema: z.object({ transcript: z.string().min(1) }),
+          temperature: 0.8,
+          signal: AbortSignal.timeout(180_000),
+          attempts: 3,
+        });
+        let transcript = transcriptResult.value.transcript;
+
+        // end-on-patient-turn enforcement (prompt-only is not enough)
+        const lastSpeaker = [...transcript.matchAll(/\*\*(Clinician|Patient):\*\*/g)].at(-1)?.[1];
+        if (lastSpeaker === "Clinician") {
+          const retry = await completeJson(client, {
+            model: env.model,
+            messages: [
+              {
+                role: "user",
+                content: `This transcript ends on a Clinician turn. Rewrite it to END on a Patient turn, keeping everything else intact:\n\n${transcript}`,
+              },
+            ],
+            schema: z.object({ transcript: z.string().min(1) }),
+            temperature: 0.5,
+            signal: AbortSignal.timeout(120_000),
+            attempts: 2,
+          });
+          transcript = retry.value.transcript;
+        }
+
+        // stage the encounter in a temp dir; rename into place only when complete
+        const { mkdtempSync } = await import("node:fs");
+        const { tmpdir } = await import("node:os");
+        const stagedEnc = mkdtempSync(join(tmpdir(), "paneldx-cohort-"));
+        try {
+          writeFileSync(
+            join(stagedEnc, "encounter.yaml"),
+            (await import("yaml")).stringify({
+              id: encId,
+              summary: `Synthea-derived encounter (${scenario.specialty}). Traps: ${scenario.traps.map((t) => t.taxonomy).join(", ")}.`,
+              labels: { specialty: scenario.specialty },
+              inputs: { fhir: "./fhir.json", transcript: "./transcript.md" },
+              facts: scenario.facts,
+              checks: applicable.map((c) => ({ id: c.id })),
+              origin: "generated",
+              reviewStatus: "unreviewed",
+            }),
+          );
+          writeFileSync(join(stagedEnc, "fhir.json"), JSON.stringify(trimmed, null, 2));
+          writeFileSync(join(stagedEnc, "transcript.md"), transcript);
+          writeFileSync(
+            join(stagedEnc, "scenario.md"),
+            `# Scenario spec — ${encId}\n\n${scenario.traps.map((t) => `- **${t.taxonomy}**: ${t.seed}`).join("\n")}\n`,
+          );
+          renameSync(stagedEnc, encDir);
+        } finally {
+          rmSync(stagedEnc, { recursive: true, force: true });
+        }
+        written += 1;
+        console.log(`  + ${encId} (${applicable.length} checks, transcript generated)`);
+      }
+      if (written === 0) {
+        throw new CliError(
+          "no encounters written (all selected patients were skipped) — adjust --top or the selection criteria",
+        );
+      }
+      console.log(`\nwrote ${written} encounters to ${panelDir}/encounters (${skipped} skipped)`);
+    });
+
   for (const cmd of ["cases"] as const) {
     program
       .command(cmd)
