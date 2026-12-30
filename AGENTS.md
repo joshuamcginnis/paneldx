@@ -45,6 +45,9 @@ Dev requires Node 22.18+ (native TS execution; `.nvmrc` pins 26) and pnpm 12. CI
   `minimumReleaseAge` is set — do not weaken either without an issue discussion.
 - **No placeholders:** do not commit empty/mostly-empty files, dirs, or templates "for later."
   Structure gets added when the first real need exists, not before.
+- **Versioning (pre-1.0):** `schemaVersion` and panel `version` stay at `0.1.0`; drift is
+  expected during development. Version discipline (bumps, SUPPORTED_SCHEMA_VERSIONS
+  migrations) starts at the first public release.
 
 ## Definition of done (every story)
 
