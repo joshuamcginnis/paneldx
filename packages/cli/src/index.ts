@@ -37,6 +37,10 @@ function defaultTaxonomyPath(panelDir: string): string {
   return resolve(join(panelDir, "../../taxonomy.yaml"));
 }
 
+function fmtRatio(v: number | null): string {
+  return v === null ? "n/a" : v.toFixed(2);
+}
+
 function printDryRunPlan(panel: ValidatedPanel): void {
   const { manifest } = panel;
   const judge =
@@ -187,6 +191,58 @@ export function buildProgram(): Command {
           throw new CliError(`${run.totals.errors} encounter(s) errored — run incomplete`);
       },
     );
+
+  program
+    .command("calibrate")
+    .description("run judge self-calibration against the panel's gold set (live LLM calls)")
+    .argument("<panel-dir>", "path to the panel directory")
+    .option(
+      "--taxonomy <path>",
+      "path to taxonomy.yaml (default: ../../taxonomy.yaml from the panel)",
+    )
+    .action(async (panelDir: string, opts: { taxonomy?: string }) => {
+      const dir = resolve(panelDir);
+      const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
+
+      const { createAiSdkClient, llmConfigFromEnv, runCalibration } =
+        await import("@paneldx/judge");
+      let env;
+      try {
+        env = llmConfigFromEnv(panel.manifest.defaults?.judgeModel);
+      } catch (e) {
+        throw new CliError(e instanceof Error ? e.message : String(e));
+      }
+      const client = createAiSdkClient({
+        apiKey: env.apiKey,
+        baseURL: env.baseURL,
+        prices: env.prices,
+      });
+
+      const results = await runCalibration(panel, {
+        client,
+        model: env.model,
+        temperature: panel.manifest.defaults?.judgeTemperature ?? 0,
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (results.length === 0) {
+        console.log("no gold set found (panels/<id>/gold/*.yaml) — nothing to calibrate");
+        return;
+      }
+      for (const cal of results) {
+        console.log(
+          `\n${cal.checkId} (n=${cal.n})  precision ${fmtRatio(cal.precision)}  recall ${fmtRatio(cal.recall)}` +
+            (cal.costUsd === null ? "" : `  judge cost $${cal.costUsd.toFixed(6)}`),
+        );
+        for (const entry of cal.entries) {
+          const mark = entry.correct ? "✓" : "✗";
+          console.log(
+            `  ${mark} ${entry.id}  expected ${entry.expectedVerdict} / judge ${entry.judgeVerdict} (score ${entry.judgeScore.toFixed(2)})`,
+          );
+          if (!entry.correct) console.log(`    rationale: ${entry.detail}`);
+        }
+        if (cal.n < 10) console.log("  note: n < 10 — indicative only, not statistical evidence");
+      }
+    });
 
   for (const cmd of ["generate", "cases", "gate"] as const) {
     program

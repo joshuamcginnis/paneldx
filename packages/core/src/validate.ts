@@ -7,6 +7,7 @@ import { z } from "zod";
 import { err, warn, type Diagnostic } from "./diagnostics.ts";
 import {
   EncounterSchema,
+  GoldSetSchema,
   PanelManifestSchema,
   SUPPORTED_SCHEMA_VERSIONS,
   TaxonomySchema,
@@ -281,6 +282,98 @@ export function validatePanel(
         }
       }
       encounters.push(enc);
+    }
+  }
+
+  /* ---- gold set (optional) ---- */
+  const goldDir = join(panelDir, "gold");
+  if (existsSync(goldDir)) {
+    const encounterIds = new Set(encounters.map((e) => e.id));
+    const seenGoldChecks = new Set<string>();
+    for (const file of readdirSync(goldDir).toSorted()) {
+      if (!file.endsWith(".yaml")) continue; // skips the samples/ dir and non-yaml files
+      const goldPath = join(goldDir, file);
+      const raw = readYaml(goldPath, diagnostics);
+      const parsed = GoldSetSchema.safeParse(raw);
+      diagnostics.push(...structural(goldPath, parsed));
+      if (!parsed.success) continue;
+      const gold = parsed.data;
+      if (seenGoldChecks.has(gold.checkId)) {
+        diagnostics.push(
+          err({
+            file: goldPath,
+            code: "duplicate-gold-check",
+            message: `second gold set for check "${gold.checkId}" — one file per check`,
+          }),
+        );
+      }
+      seenGoldChecks.add(gold.checkId);
+      if (file !== `${gold.checkId}.yaml`) {
+        diagnostics.push(
+          warn({
+            file: goldPath,
+            code: "gold-filename-mismatch",
+            message: `convention: gold file should be named "${gold.checkId}.yaml"`,
+          }),
+        );
+      }
+      const seenEntryIds = new Set<string>();
+      const check = checkById.get(gold.checkId);
+      if (!check) {
+        diagnostics.push(
+          err({
+            file: goldPath,
+            code: "unknown-check",
+            message: `gold set references unknown check "${gold.checkId}"`,
+          }),
+        );
+      } else if (check.type !== "llm-rubric") {
+        diagnostics.push(
+          err({
+            file: goldPath,
+            code: "gold-on-deterministic",
+            message: `gold set targets deterministic check "${gold.checkId}" (calibration applies to llm-rubric checks)`,
+          }),
+        );
+      }
+      for (const entry of gold.entries) {
+        if (seenEntryIds.has(entry.id)) {
+          diagnostics.push(
+            err({
+              file: goldPath,
+              code: "duplicate-gold-entry",
+              message: `gold entry "${entry.id}" defined twice`,
+            }),
+          );
+        }
+        seenEntryIds.add(entry.id);
+        if (!encounterIds.has(entry.encounterId)) {
+          diagnostics.push(
+            err({
+              file: goldPath,
+              code: "unknown-encounter",
+              message: `gold entry "${entry.id}" references unknown encounter "${entry.encounterId}"`,
+            }),
+          );
+        }
+        if (escapes(panelDir, entry.output)) {
+          diagnostics.push(
+            err({
+              file: goldPath,
+              code: "path-escapes-panel",
+              message: `gold entry "${entry.id}" output escapes the panel: ${entry.output}`,
+            }),
+          );
+        } else if (!existsSync(join(panelDir, entry.output))) {
+          diagnostics.push(
+            err({
+              file: goldPath,
+              code: "missing-input-file",
+              message: `gold entry "${entry.id}" output not found: ${entry.output}`,
+            }),
+          );
+        }
+      }
     }
   }
 

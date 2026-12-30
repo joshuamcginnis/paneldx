@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { stringify } from "yaml";
 import { z } from "zod";
 
 import type { ChatMessage, LlmClient } from "../types.ts";
@@ -48,6 +52,44 @@ export function normalizeScore(raw: number, [min, max]: [number, number]): numbe
 
 export function buildJudgeMessages(ctx: RubricContext): ChatMessage[] {
   return [{ role: "user", content: substituteVars(ctx.promptTemplate, ctx.vars) }];
+}
+
+/**
+ * Shared context construction for judge calls — used by BOTH the runner and
+ * calibration (calibration is only meaningful if it issues the same judge call
+ * the runner makes; diverge this and calibration stops measuring production).
+ */
+export type EncounterInputs = {
+  transcript: string;
+  fhir: string;
+  reference: string;
+};
+
+export function readEncounterInputs(
+  encDir: string,
+  inputs: { transcript: string; fhir?: string | undefined; reference?: string | undefined },
+): EncounterInputs {
+  const read = (rel: string | undefined): string =>
+    rel ? readFileSync(join(encDir, rel), "utf8").trim() : "";
+  return {
+    transcript: read(inputs.transcript),
+    fhir: read(inputs.fhir),
+    reference: read(inputs.reference),
+  };
+}
+
+export function rubricVars(
+  inputs: EncounterInputs,
+  facts: unknown,
+  output: string,
+): Record<string, string> {
+  return {
+    TRANSCRIPT: inputs.transcript,
+    FACTS: stringify(facts).trim(),
+    OUTPUT: output,
+    REFERENCE: inputs.reference,
+    CHART: inputs.fhir,
+  };
 }
 
 export async function runRubricCheck(client: LlmClient, ctx: RubricContext): Promise<RubricResult> {
