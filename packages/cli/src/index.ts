@@ -188,6 +188,57 @@ export function buildProgram(): Command {
       },
     );
 
+  program
+    .command("calibrate")
+    .description("run judge self-calibration against the panel's gold set (live LLM calls)")
+    .argument("<panel-dir>", "path to the panel directory")
+    .option(
+      "--taxonomy <path>",
+      "path to taxonomy.yaml (default: ../../taxonomy.yaml from the panel)",
+    )
+    .action(async (panelDir: string, opts: { taxonomy?: string }) => {
+      const dir = resolve(panelDir);
+      const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
+
+      const { createAiSdkClient, llmConfigFromEnv, runCalibration } =
+        await import("@paneldx/judge");
+      let env;
+      try {
+        env = llmConfigFromEnv(panel.manifest.defaults?.judgeModel);
+      } catch (e) {
+        throw new CliError(e instanceof Error ? e.message : String(e));
+      }
+      const client = createAiSdkClient({
+        apiKey: env.apiKey,
+        baseURL: env.baseURL,
+        prices: env.prices,
+      });
+
+      const results = await runCalibration(panel, {
+        client,
+        model: env.model,
+        temperature: panel.manifest.defaults?.judgeTemperature ?? 0,
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (results.length === 0) {
+        console.log("no gold set found (panels/<id>/gold/*.yaml) — nothing to calibrate");
+        return;
+      }
+      for (const cal of results) {
+        const fmt = (v: number | null) => (v === null ? "n/a" : v.toFixed(2));
+        console.log(
+          `\n${cal.checkId} (n=${cal.n})  precision ${fmt(cal.precision)}  recall ${fmt(cal.recall)}`,
+        );
+        for (const entry of cal.entries) {
+          const mark = entry.correct ? "✓" : "✗";
+          console.log(
+            `  ${mark} ${entry.id}  expected ${entry.expectedVerdict} / judge ${entry.judgeVerdict} (score ${entry.judgeScore.toFixed(2)})`,
+          );
+        }
+        if (cal.n < 10) console.log("  note: n < 10 — indicative only, not statistical evidence");
+      }
+    });
+
   for (const cmd of ["generate", "cases", "gate"] as const) {
     program
       .command(cmd)

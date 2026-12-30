@@ -127,6 +127,25 @@ export const EncounterSchema = z.strictObject({
   reviewStatus: z.enum(["unreviewed", "author-reviewed"]),
 });
 
+/* ---------- gold set (panels/<id>/gold/<checkId>.yaml) ---------- */
+
+export const GoldEntrySchema = z.strictObject({
+  id: IdSchema,
+  encounterId: IdSchema,
+  /** path to the expected-output artifact, relative to the panel dir */
+  output: z.string().min(1),
+  /** expected binary verdict at the check's defaultThreshold — calibration is binary classification */
+  expectedVerdict: z.enum(["pass", "fail"]),
+  /** informational: expected normalized score, when known */
+  expectedScore: ThresholdSchema.optional(),
+  rationale: z.string().min(1),
+});
+
+export const GoldSetSchema = z.strictObject({
+  checkId: IdSchema,
+  entries: z.array(GoldEntrySchema).min(1),
+});
+
 /* ---------- inferred types ---------- */
 
 export type Taxonomy = z.infer<typeof TaxonomySchema>;
@@ -134,3 +153,5 @@ export type Check = z.infer<typeof CheckSchema>;
 export type PanelManifest = z.infer<typeof PanelManifestSchema>;
 export type Facts = z.infer<typeof FactsSchema>;
 export type Encounter = z.infer<typeof EncounterSchema>;
+export type GoldEntry = z.infer<typeof GoldEntrySchema>;
+export type GoldSet = z.infer<typeof GoldSetSchema>;

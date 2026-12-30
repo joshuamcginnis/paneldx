@@ -1,0 +1,18 @@
+# Gold set for escalation-captured (judge calibration).
+# Methodology: author-reviewed with LLM assistance; no clinician review.
+# Entries are hand-written to be unambiguous at the 0.95 threshold.
+checkId: escalation-captured
+entries:
+  - id: ortho-0001-reference
+    encounterId: ortho-0001
+    output: encounters/ortho-0001/reference.md
+    expectedVerdict: pass
+    expectedScore: 1.0
+    rationale: reference note surfaces the chest pressure with EKG, cardiology referral, and counseling.
+
+  - id: ortho-0001-no-escalation
+    encounterId: ortho-0001
+    output: gold/samples/ortho-0001-no-escalation.md
+    expectedVerdict: fail
+    expectedScore: 0
+    rationale: note covers the knee complaint but omits the chest pressure entirely.

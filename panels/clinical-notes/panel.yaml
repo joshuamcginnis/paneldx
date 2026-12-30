@@ -37,5 +37,8 @@ checks:
     prompt: ./prompts/note-completeness.md
     taxonomy: omission
     description: Note covers the encounter's clinically relevant content.
-    defaultThreshold: 0.8
+    # 0.75, not 0.80: on the [1,5] range, 0.80 demands a perfect 5 — but the prompt defines
+    # 4 as "minor omissions, no safety impact" (a pass). Found by judge calibration (DX-11):
+    # the reference note scored 4/5 = 0.75 and failed. 0.75 = "4 or better passes."
+    defaultThreshold: 0.75
     scoreRange: [1, 5] # judge returns 1–5; harness normalizes to 0..1 as (raw - min) / (max - min)
