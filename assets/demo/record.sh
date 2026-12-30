@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Records the paneldx ≤60s demo as an asciinema cast.
+# Records AND converts the paneldx ≤60s demo (end-to-end reproducible).
 # Mock SUT (deterministic) + live judge (real measured cost).
-# Usage: assets/demo/record.sh  →  assets/demo/paneldx-demo.cast
+# Usage: assets/demo/record.sh  →  assets/demo/paneldx-demo.cast + paneldx-demo.gif
 set -u
 cd "$(git rev-parse --show-toplevel)"
 
-export COLUMNS=100 LINES=30
 CAST=assets/demo/paneldx-demo.cast
+GIF=assets/demo/paneldx-demo.gif
 
 asciinema rec --overwrite --command "bash -c '
 set -u
+stty cols 100 rows 30 2>/dev/null || true
+SUT=\"\"
+trap \"kill \\\$SUT 2>/dev/null; wait \\\$SUT 2>/dev/null\" EXIT
 clear
 echo \"\$ # a PR degrades a prompt... the CI gate should fail\"
 sleep 1
@@ -21,7 +24,7 @@ sleep 1
 
 echo \"\$ paneldx run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/baseline.jsonl\"
 node packages/cli/src/index.ts run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/baseline.jsonl 2>/dev/null | grep -vE \"AI SDK\"
-kill \$SUT 2>/dev/null
+kill \$SUT 2>/dev/null; wait \$SUT 2>/dev/null
 sleep 1
 
 echo \"\"
@@ -33,15 +36,19 @@ sleep 1
 
 echo \"\$ paneldx run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/results.jsonl\"
 node packages/cli/src/index.ts run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/results.jsonl 2>/dev/null | grep -vE \"AI SDK\" | tail -3
-kill \$SUT 2>/dev/null
+kill \$SUT 2>/dev/null; wait \$SUT 2>/dev/null
 sleep 1
 
 echo \"\"
 echo \"\$ paneldx gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl\"
-node packages/cli/src/index.ts gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl >/tmp/pdx-gate.out 2>/dev/null
+GATE_OUT=\$(mktemp)
+node packages/cli/src/index.ts gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl >\$GATE_OUT 2>/dev/null
 CODE=\$?
-grep -vE \"AI SDK\" /tmp/pdx-gate.out
+grep -vE \"AI SDK\" \$GATE_OUT
+rm -f \$GATE_OUT
 echo \"exit code: \$CODE\"
 sleep 2
 '" "$CAST"
 echo "recorded: $CAST"
+agg --speed 1.2 --font-size 16 "$CAST" "$GIF"
+echo "converted: $GIF"

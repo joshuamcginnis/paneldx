@@ -479,7 +479,102 @@ export function buildProgram(): Command {
       },
     );
 
-  for (const cmd of ["generate", "cases"] as const) {
+  program
+    .command("generate")
+    .description(
+      "LLM-assisted panel scaffolding: describe your use case, get a validated panel draft",
+    )
+    .argument("<description...>", "a few sentences about your use case")
+    .option("--encounters <n>", "encounters to generate (default 2)")
+    .option("--out <dir>", "panel output dir (default: panels/<generated-id>)")
+    .option("--yes", "write files without the confirmation prompt")
+    .option("--force", "overwrite an existing panel dir")
+    .action(
+      async (
+        descriptionParts: string[],
+        opts: { encounters?: string; out?: string; yes?: boolean; force?: boolean },
+      ) => {
+        const description = descriptionParts.join(" ").trim();
+        if (!description) throw new CliError("a use-case description is required", 2);
+        const encounters = opts.encounters ? Number(opts.encounters) : 2;
+        if (!Number.isInteger(encounters) || encounters < 1 || encounters > 20)
+          throw new CliError(`invalid --encounters: "${opts.encounters}" (1–20)`, 2);
+
+        const { createAiSdkClient, llmConfigFromEnv, generatePanelDraft, materializeDraft } =
+          await import("@paneldx/judge");
+        const { mkdtempSync, cpSync, readdirSync } = await import("node:fs");
+        const { tmpdir } = await import("node:os");
+
+        let env;
+        try {
+          env = llmConfigFromEnv();
+        } catch (e) {
+          throw new CliError(e instanceof Error ? e.message : String(e));
+        }
+        const client = createAiSdkClient({
+          apiKey: env.apiKey,
+          baseURL: env.baseURL,
+          prices: env.prices,
+        });
+
+        console.log(`generating panel draft (${encounters} encounter(s))…`);
+        const draft = await generatePanelDraft(client, {
+          description,
+          encounters,
+          model: env.model,
+          signal: AbortSignal.timeout(120_000),
+        });
+
+        const outDir = resolve(opts.out ?? join("panels", draft.id));
+        if (existsSync(outDir) && !opts.force) {
+          throw new CliError(`${outDir} already exists — pass --force to overwrite`, 2);
+        }
+
+        // stage to a temp dir and run FULL validation before anything lands
+        const staging = mkdtempSync(join(tmpdir(), "paneldx-generate-"));
+        const stagedPanelDir = join(staging, draft.id);
+        const files = materializeDraft(draft);
+        for (const [rel, content] of files) {
+          const target = join(stagedPanelDir, rel);
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, content);
+        }
+        const taxonomyPath = resolve(join("taxonomy.yaml"));
+        const { diagnostics, panel } = validatePanel(stagedPanelDir, { taxonomyPath });
+        if (!panel) {
+          console.error(formatDiagnostics(diagnostics));
+          throw new CliError(
+            "generated draft failed validation (see diagnostics above) — refine the description and retry",
+          );
+        }
+
+        console.log(`\ndraft: panels/${draft.id} — ${draft.name}`);
+        console.log(`  checks: ${draft.checks.map((c) => c.id).join(", ")}`);
+        console.log(`  encounters: ${draft.encounters.map((e) => e.id).join(", ")}`);
+        console.log(
+          `  files: ${files.size} (all encounters tagged origin:generated, reviewStatus:unreviewed)`,
+        );
+        if (!opts.yes) {
+          console.log("\nre-run with --yes to write these files");
+          return;
+        }
+
+        if (existsSync(outDir)) {
+          const { rmSync } = await import("node:fs");
+          rmSync(outDir, { recursive: true });
+        }
+        mkdirSync(dirname(outDir), { recursive: true });
+        cpSync(stagedPanelDir, outDir, { recursive: true });
+        console.log(`\nwrote ${outDir} (${readdirSync(outDir).length} entries)`);
+        console.log(
+          "next: review the generated content, then `paneldx validate " +
+            outDir +
+            "` and set reviewStatus as you go",
+        );
+      },
+    );
+
+  for (const cmd of ["cases"] as const) {
     program
       .command(cmd)
       .description("not implemented yet — see https://github.com/joshuamcginnis/paneldx/issues")
