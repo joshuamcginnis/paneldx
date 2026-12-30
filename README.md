@@ -91,34 +91,34 @@ emit ──► runner-native configs (promptfoo today) · mutate ──► is th
 
 Numbers from this repo's own runs (judge: a mid-tier open model via OpenAI-compatible API):
 
-| Claim | Evidence |
-| --- | --- |
-| Full panel run costs ≈ **$0.001** | 4 encounters × 4 checks (2 deterministic, 2 LLM-rubric); measured $0.0007 judge cost — see `.paneldx/results.jsonl` after any `run` |
-| Judge calibration: **precision 1.00 / recall 1.00** | `panels/clinical-notes/gold/` — n=2 per check; small, growing, honestly labeled |
-| Calibration catches miscalibration | Dogfood run flagged note-completeness 0.80 threshold on a [1,5] rubric → corrected to 0.75 |
-| Mutation suite is honest about misses | 2/6 seeded degradations caught, 1 intermittently caught across stability runs, 3 **survived** — prompt-space mutants don't fool a robust SUT; context-space ones do. Run `mutate` to probe the harness + panel |
-| 169 tests, deterministic | No network, no live LLM in CI; live-model smoke tests are opt-in only |
+| Claim                                               | Evidence                                                                                                                                                                                                       |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full panel run costs ≈ **$0.001**                   | 4 encounters × 4 checks (2 deterministic, 2 LLM-rubric); measured $0.0007 judge cost — see `.paneldx/results.jsonl` after any `run`                                                                            |
+| Judge calibration: **precision 1.00 / recall 1.00** | `panels/clinical-notes/gold/` — n=2 per check; small, growing, honestly labeled                                                                                                                                |
+| Calibration catches miscalibration                  | Dogfood run flagged note-completeness 0.80 threshold on a [1,5] rubric → corrected to 0.75                                                                                                                     |
+| Mutation suite is honest about misses               | 2/6 seeded degradations caught, 1 intermittently caught across stability runs, 3 **survived** — prompt-space mutants don't fool a robust SUT; context-space ones do. Run `mutate` to probe the harness + panel |
+| 169 tests, deterministic                            | No network, no live LLM in CI; live-model smoke tests are opt-in only                                                                                                                                          |
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| `validate` | Schema + cross-reference validation for one or more panels |
-| `run` | Execute a panel against a system under test (`--dry-run` for the plan) |
-| `calibrate` | Judge self-calibration against the panel's gold set (live calls) |
-| `gate` | Diff a candidate run against a baseline; exit 1 on regressions |
-| `mutate` | Seeded degradations + stability runs: is the gate actually catching them? |
-| `generate` | LLM-assisted panel scaffolding from a use-case description |
-| `modify` | Natural-language edits to an existing panel (same guardrails as generate) |
-| `cohort` | Synthea pipeline: generate a synthetic cohort → select → build encounters |
-| `emit` | Export a panel to runner-native formats (promptfoo today) |
+| Command     | What it does                                                              |
+| ----------- | ------------------------------------------------------------------------- |
+| `validate`  | Schema + cross-reference validation for one or more panels                |
+| `run`       | Execute a panel against a system under test (`--dry-run` for the plan)    |
+| `calibrate` | Judge self-calibration against the panel's gold set (live calls)          |
+| `gate`      | Diff a candidate run against a baseline; exit 1 on regressions            |
+| `mutate`    | Seeded degradations + stability runs: is the gate actually catching them? |
+| `generate`  | LLM-assisted panel scaffolding from a use-case description                |
+| `modify`    | Natural-language edits to an existing panel (same guardrails as generate) |
+| `cohort`    | Synthea pipeline: generate a synthetic cohort → select → build encounters |
+| `emit`      | Export a panel to runner-native formats (promptfoo today)                 |
 
 ## Panels
 
-| Panel | Content | Provenance |
-| --- | --- | --- |
-| [`panels/clinical-notes`](panels/clinical-notes/) | Ambient-visit → clinical note: hallucinated meds, laterality, escalation capture, completeness. 4 encounters with seeded traps | 1 hand-authored + 3 Synthea-derived (cohort pipeline), author-reviewed |
-| [`panels/chartqa-grounding-med-fidelity`](panels/chartqa-grounding-med-fidelity/) | Chart-QA grounding + medication fidelity | `paneldx generate` output, reviewed |
+| Panel                                                                             | Content                                                                                                                        | Provenance                                                             |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| [`panels/clinical-notes`](panels/clinical-notes/)                                 | Ambient-visit → clinical note: hallucinated meds, laterality, escalation capture, completeness. 4 encounters with seeded traps | 1 hand-authored + 3 Synthea-derived (cohort pipeline), author-reviewed |
+| [`panels/chartqa-grounding-med-fidelity`](panels/chartqa-grounding-med-fidelity/) | Chart-QA grounding + medication fidelity                                                                                       | `paneldx generate` output, reviewed                                    |
 
 Panels contain **synthetic data only** (Synthea-derived or LLM-generated) — no PHI, ever.
 Gold sets are author-reviewed with LLM assistance; no clinician review is claimed.
