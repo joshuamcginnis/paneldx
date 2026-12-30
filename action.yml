@@ -1,0 +1,144 @@
+name: paneldx gate
+description: >-
+  Run a paneldx panel against your system-under-test and gate the PR on
+  regressions (slice-level diff + measured judge cost as a PR comment).
+  v0: repo-local mode — the caller must have checked out this repo and
+  pre-installed pnpm and Node >= 22.18. npx mode lands with the npm publish.
+author: joshuamcginnis
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  panel:
+    description: path to the panel directory
+    required: false
+    default: panels/clinical-notes
+  sut-url:
+    description: base URL of the SUT's OpenAI-compatible endpoint
+    required: true
+  baseline:
+    description: baseline results.jsonl path (gate skips + seeds when missing or empty)
+    required: false
+    default: .paneldx/baseline.jsonl
+  candidate:
+    description: candidate results.jsonl output path
+    required: false
+    default: .paneldx/results.jsonl
+  timeout:
+    description: per-call timeout for SUT/judge calls (ms)
+    required: false
+    default: "60000"
+  update-baseline:
+    description: "write candidate over baseline after a passing gate (true/false)"
+    required: false
+    default: "false"
+  github-token:
+    description: token used for the PR comment
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  gate-result:
+    description: pass | fail | error | skipped-no-baseline
+    value: ${{ steps.gate.outputs.result }}
+  cost-usd:
+    description: measured judge cost of the candidate run
+    value: ${{ steps.run.outputs.cost }}
+
+runs:
+  using: composite
+  steps:
+    - name: install
+      working-directory: ${{ github.action_path }}
+      run: pnpm install --frozen-lockfile
+      shell: bash
+
+    - name: run panel
+      id: run
+      working-directory: ${{ github.action_path }}
+      env:
+        PANELDX_LLM_API_KEY: ${{ env.PANELDX_LLM_API_KEY }}
+        PANELDX_LLM_BASE_URL: ${{ env.PANELDX_LLM_BASE_URL }}
+        PANELDX_LLM_MODEL: ${{ env.PANELDX_LLM_MODEL }}
+        PANELDX_LLM_INPUT_PRICE_PER_M: ${{ env.PANELDX_LLM_INPUT_PRICE_PER_M }}
+        PANELDX_LLM_OUTPUT_PRICE_PER_M: ${{ env.PANELDX_LLM_OUTPUT_PRICE_PER_M }}
+      run: |
+        set -e
+        node packages/cli/src/index.ts run "${{ inputs.panel }}" --sut "${{ inputs.sut-url }}" --out "${{ inputs.candidate }}" --timeout "${{ inputs.timeout }}"
+        COST=$(node -e "const fs=require('fs');const f='${{ inputs.candidate }}';if(!fs.existsSync(f)||!fs.statSync(f).size){console.log('')}else{const l=fs.readFileSync(f,'utf8').trim().split('\n');console.log(JSON.parse(l[0]).totals.costUsd ?? '')}")
+        echo "cost=$COST" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    - name: gate
+      id: gate
+      working-directory: ${{ github.action_path }}
+      run: |
+        mkdir -p "$(dirname "${{ inputs.baseline }}")"
+        if [ ! -s "${{ inputs.baseline }}" ]; then
+          echo "no baseline at ${{ inputs.baseline }} — seeding it (first run passes by convention)"
+          cp "${{ inputs.candidate }}" "${{ inputs.baseline }}"
+          echo "result=skipped-no-baseline" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        UPDATE_FLAG=""
+        if [ "${{ inputs.update-baseline }}" = "true" ]; then
+          UPDATE_FLAG="--update-baseline ${{ inputs.baseline }}"
+        fi
+        if node packages/cli/src/index.ts gate --baseline "${{ inputs.baseline }}" --candidate "${{ inputs.candidate }}" $UPDATE_FLAG; then
+          echo "result=pass" >> "$GITHUB_OUTPUT"
+        else
+          echo "result=fail" >> "$GITHUB_OUTPUT"
+          exit 1
+        fi
+      shell: bash
+
+    - name: comment on PR
+      if: github.event_name == 'pull_request' && always()
+      uses: actions/github-script@v7
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          const fs = require("fs");
+          const path = require("path");
+          const marker = "<!-- paneldx-gate -->";
+          const candidatePath = "${{ inputs.candidate }}";
+          const runCost = "${{ steps.run.outputs.cost }}";
+          let gate = "${{ steps.gate.outputs.result }}";
+          let body;
+          if (!fs.existsSync(candidatePath) || !fs.statSync(candidatePath).size) {
+            gate = "error";
+            body = [marker, "### ❌ paneldx gate: error", "", "the panel run produced no results — see the workflow logs (SUT/judge failure)."].join("\n");
+          } else {
+            const candidate = fs.readFileSync(candidatePath, "utf8").trim().split("\n").map(JSON.parse);
+            const checks = candidate.filter((l) => l.type === "check");
+            const failed = checks.filter((c) => !c.pass);
+            const icon = gate === "pass" ? "✅" : gate === "fail" ? "❌" : "🌱";
+            const lines = checks.map((c) => {
+              const labels = Object.entries(c.labels).map(([k, v]) => `${k}=${v}`).join(", ");
+              return `| ${c.pass ? "✓" : "✗"} | ${c.encounterId}/${c.checkId} | ${labels} | ${c.score.toFixed(2)} | ${c.threshold.toFixed(2)} |`;
+            });
+            body = [
+              marker,
+              `### ${icon} paneldx gate: ${gate}`,
+              "",
+              runCost ? `measured judge cost: **$${Number(runCost).toFixed(6)}**` : "",
+              "",
+              "| | check | slices | score | threshold |",
+              "|---|---|---|---|---|",
+              ...lines,
+              "",
+              failed.length > 0 ? "**failures:** " + failed.map((c) => `${c.checkId} — ${c.detail}`).join("; ") : "",
+              "",
+              `_panel: ${candidate[0]?.panelId} v${candidate[0]?.panelVersion} · runId ${candidate[0]?.runId}_`,
+            ].filter(Boolean).join("\n");
+          }
+          const { data: comments } = await github.rest.issues.listComments({
+            owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number,
+          });
+          const existing = comments.find((c) => c.body?.includes(marker));
+          if (existing) {
+            await github.rest.issues.updateComment({ owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body });
+          } else {
+            await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body });
+          }

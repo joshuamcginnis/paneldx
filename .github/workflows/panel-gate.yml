@@ -1,0 +1,134 @@
+name: panel-gate
+
+# Dogfoods paneldx on itself: PRs run the panel against this branch's demo-sut
+# and gate vs main's baseline; pushes to main open an auto-PR refreshing the
+# baseline (auto-PR + web-merge satisfies branch protection: PR + checks + signed).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # PR comment
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: pnpm
+
+      - name: install
+        run: pnpm install --frozen-lockfile
+
+      - name: write .env (provider config lives in secrets/variables, never committed)
+        env:
+          PANELDX_LLM_API_KEY: ${{ secrets.PANELDX_LLM_API_KEY }}
+          PANELDX_LLM_BASE_URL: ${{ vars.PANELDX_LLM_BASE_URL }}
+          PANELDX_LLM_MODEL: ${{ vars.PANELDX_LLM_MODEL }}
+        run: |
+          {
+            echo "PANELDX_LLM_API_KEY=$PANELDX_LLM_API_KEY"
+            echo "PANELDX_LLM_BASE_URL=$PANELDX_LLM_BASE_URL"
+            echo "PANELDX_LLM_MODEL=$PANELDX_LLM_MODEL"
+            echo "PANELDX_LLM_INPUT_PRICE_PER_M=${{ vars.PANELDX_LLM_INPUT_PRICE_PER_M }}"
+            echo "PANELDX_LLM_OUTPUT_PRICE_PER_M=${{ vars.PANELDX_LLM_OUTPUT_PRICE_PER_M }}"
+          } > .env
+
+      - name: start demo-sut (live mode)
+        run: |
+          node examples/demo-sut/src/index.ts --mode live --port 8787 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/healthz && break || sleep 1; done
+          curl -sf http://127.0.0.1:8787/healthz || { echo "demo-sut failed to start"; exit 1; }
+
+      - name: fetch baseline from main (empty/missing = seed path)
+        run: |
+          mkdir -p .paneldx
+          git fetch origin main:main --depth 1
+          git show main:.paneldx/baseline.jsonl > .paneldx/baseline.tmp 2>/dev/null && mv .paneldx/baseline.tmp .paneldx/baseline.jsonl || { rm -f .paneldx/baseline.tmp; echo "no baseline on main yet — first run will seed it"; }
+
+      - uses: ./
+        with:
+          sut-url: http://127.0.0.1:8787
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          PANELDX_LLM_API_KEY: ${{ secrets.PANELDX_LLM_API_KEY }}
+          PANELDX_LLM_BASE_URL: ${{ vars.PANELDX_LLM_BASE_URL }}
+          PANELDX_LLM_MODEL: ${{ vars.PANELDX_LLM_MODEL }}
+          PANELDX_LLM_INPUT_PRICE_PER_M: ${{ vars.PANELDX_LLM_INPUT_PRICE_PER_M }}
+          PANELDX_LLM_OUTPUT_PRICE_PER_M: ${{ vars.PANELDX_LLM_OUTPUT_PRICE_PER_M }}
+
+  update-baseline:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # pushes the baseline branch
+      pull-requests: write # opens/merges the baseline PR
+    concurrency:
+      group: paneldx-baseline
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: pnpm
+
+      - name: install
+        run: pnpm install --frozen-lockfile
+
+      - name: write .env
+        env:
+          PANELDX_LLM_API_KEY: ${{ secrets.PANELDX_LLM_API_KEY }}
+          PANELDX_LLM_BASE_URL: ${{ vars.PANELDX_LLM_BASE_URL }}
+          PANELDX_LLM_MODEL: ${{ vars.PANELDX_LLM_MODEL }}
+        run: |
+          {
+            echo "PANELDX_LLM_API_KEY=$PANELDX_LLM_API_KEY"
+            echo "PANELDX_LLM_BASE_URL=$PANELDX_LLM_BASE_URL"
+            echo "PANELDX_LLM_MODEL=$PANELDX_LLM_MODEL"
+            echo "PANELDX_LLM_INPUT_PRICE_PER_M=${{ vars.PANELDX_LLM_INPUT_PRICE_PER_M }}"
+            echo "PANELDX_LLM_OUTPUT_PRICE_PER_M=${{ vars.PANELDX_LLM_OUTPUT_PRICE_PER_M }}"
+          } > .env
+
+      - name: start demo-sut (live mode)
+        run: |
+          node examples/demo-sut/src/index.ts --mode live --port 8787 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/healthz && break || sleep 1; done
+          curl -sf http://127.0.0.1:8787/healthz || { echo "demo-sut failed to start"; exit 1; }
+
+      - name: run panel
+        run: node packages/cli/src/index.ts run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/baseline.jsonl
+
+      - name: open or update the baseline PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name "paneldx-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git fetch origin main:main --depth 1
+          git checkout -B chore/panel-baseline main
+          git add .paneldx/baseline.jsonl
+          if git diff --cached --quiet; then
+            echo "baseline unchanged — nothing to do"
+            exit 0
+          fi
+          git commit -m "chore: refresh panel baseline"
+          git push -f origin chore/panel-baseline
+          PR=$(gh pr list --head chore/panel-baseline --json number --jq '.[0].number // empty')
+          if [ -z "$PR" ]; then
+            PR=$(gh pr create --title "chore: refresh panel baseline" --body "Automated baseline refresh from the update-baseline workflow." --base main --head chore/panel-baseline --json number --jq .number)
+          fi
+          gh pr merge "$PR" --auto --squash
+          echo "baseline PR #$PR auto-merge enabled (merges when required checks pass)"
