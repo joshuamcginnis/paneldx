@@ -43,7 +43,7 @@ function toLlmError(e: unknown): LlmError {
     return new LlmError("auth", message, { status, retryable: false });
   if (status !== undefined && status >= 500)
     return new LlmError("server", message, { status, retryable: true });
-  if (/NoObjectGenerated|JSONParse|TypeValidation/i.test(name))
+  if (/NoObjectGenerated|JSONParse|TypeValidation|did not match schema/i.test(name + " " + message))
     return new LlmError("validation", message, { status, retryable: false });
   return new LlmError("unknown", message, { status, retryable: false });
 }
