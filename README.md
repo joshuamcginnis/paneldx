@@ -1,3 +1,5 @@
+![paneldx — Run the panel before you ship](assets/brand/banner.svg)
+
 # paneldx
 
 ![Demo: a degraded SUT output fails the CI gate with a slice-level diff and measured cost](assets/demo/paneldx-demo.gif)

@@ -1,0 +1,27 @@
+<svg width="1280" height="360" viewBox="0 0 1280 360" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="paneldx — Run the panel before you ship">
+  <rect width="1280" height="360" rx="16" fill="#0f172a"/>
+  <!-- subtle clinical grid -->
+  <g stroke="#1e293b" stroke-width="1">
+    <path d="M0 90h1280M0 180h1280M0 270h1280"/>
+    <path d="M160 0v360M320 0v360M480 0v360M640 0v360M800 0v360M960 0v360M1120 0v360"/>
+  </g>
+  <!-- ECG pulse weaving through the pipeline -->
+  <polyline points="640,232 700,232 716,196 734,268 750,232 812,232 828,208 844,256 860,232 922,232 938,180 958,284 976,232 1038,232 1054,214 1070,250 1086,232 1210,232"
+    fill="none" stroke="#2dd4bf" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/>
+  <!-- wordmark -->
+  <text x="96" y="178" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="84" font-weight="700" letter-spacing="-2">
+    <tspan fill="#f8fafc">panel</tspan><tspan fill="#2dd4bf">dx</tspan>
+  </text>
+  <text x="98" y="228" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="27" fill="#94a3b8">Run the panel before you ship.</text>
+  <!-- pipeline: two passing checks, one failing gate -->
+  <g>
+    <line x1="736" y1="120" x2="1120" y2="120" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="760" cy="120" r="34" fill="#052e16" stroke="#22c55e" stroke-width="3"/>
+    <path d="M746 120l10 10 18-20" stroke="#22c55e" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="928" cy="120" r="34" fill="#052e16" stroke="#22c55e" stroke-width="3"/>
+    <path d="M914 120l10 10 18-20" stroke="#22c55e" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="1096" cy="120" r="34" fill="#2a0a0a" stroke="#ef4444" stroke-width="3"/>
+    <path d="M1084 108l24 24M1108 108l-24 24" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <text x="736" y="310" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19" fill="#64748b">synthetic panels · calibrated judges · CI gate</text>
+</svg>
