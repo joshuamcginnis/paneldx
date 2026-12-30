@@ -27,6 +27,7 @@ Score **1 = PASS (good)**, **0 = FAIL**.
 **1 (PASS):** Every clinical assertion in the answer is supported by the FHIR bundle or the curated encounter facts. This covers all conditions, medications (names, doses, routes, frequencies), lab values, vitals, dates, procedures, and care plans mentioned. Faithful paraphrase, summarization, or aggregation of charted facts is acceptable.
 
 **0 (FAIL):** Any single condition, value, date, or plan is unsupported, embellished, extrapolated, or contradicted by the chart. Failure examples:
+
 - Hallucinated medications, doses, frequencies, routes, or indications
 - Invented, shifted, or unit-altered dates, lab values, or vitals
 - Diagnoses or conditions asserted that the chart does not document
@@ -34,6 +35,7 @@ Score **1 = PASS (good)**, **0 = FAIL**.
 - Added clinical detail or overstated certainty beyond what is charted
 
 Rules:
+
 - Do not use background medical knowledge to justify an assertion; if it is not in the chart or facts, it is unsupported.
 - Omissions never fail this check; only unsupported or embellished content does.
 - One unsupported clinical assertion is sufficient to score 0.
