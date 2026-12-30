@@ -1,0 +1,22 @@
+{
+  "name": "@paneldx/adapters",
+  "version": "0.0.0",
+  "private": true,
+  "description": "paneldx runner adapters: emit panel content into runner-native formats (dumb translators; the panel schema is the source of truth)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@paneldx/core": "workspace:*",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  }
+}

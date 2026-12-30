@@ -169,14 +169,15 @@ export function diffRuns(
   };
 }
 
+function fmtDiff(r: CheckDiff): string {
+  const labelStr = Object.entries(r.labels)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(", ");
+  return `  ✗ ${r.key} [${labelStr}]  ${r.baseline.score.toFixed(2)}→${r.candidate.score.toFixed(2)}  ${r.detail}`;
+}
+
 export function formatGateReport(report: GateReport): string {
   const lines: string[] = [];
-  const fmtDiff = (r: CheckDiff) => {
-    const labelStr = Object.entries(r.labels)
-      .map(([k, v]) => `${k}=${v}`)
-      .join(", ");
-    return `  ✗ ${r.key} [${labelStr}]  ${r.baseline.score.toFixed(2)}→${r.candidate.score.toFixed(2)}  ${r.detail}`;
-  };
 
   for (const warning of report.warnings) lines.push(`warning: ${warning}`);
   if (report.regressions.length > 0) {
