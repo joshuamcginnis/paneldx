@@ -11,12 +11,12 @@
   <text x="600" y="330" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="34" fill="#94a3b8">Run the panel before you ship.</text>
   <!-- pill badges -->
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20">
-    <rect x="208" y="392" width="268" height="48" rx="24" fill="#134e4a" stroke="#2dd4bf" stroke-width="1.5"/>
-    <text x="342" y="423" text-anchor="middle" fill="#99f6e4">synthetic · PHI-free</text>
-    <rect x="500" y="392" width="226" height="48" rx="24" fill="#134e4a" stroke="#2dd4bf" stroke-width="1.5"/>
-    <text x="613" y="423" text-anchor="middle" fill="#99f6e4">calibrated judges</text>
-    <rect x="750" y="392" width="150" height="48" rx="24" fill="#134e4a" stroke="#2dd4bf" stroke-width="1.5"/>
-    <text x="825" y="423" text-anchor="middle" fill="#99f6e4">CI gate</text>
+    <rect x="254" y="392" width="268" height="48" rx="24" fill="#134e4a" stroke="#2dd4bf" stroke-width="1.5"/>
+    <text x="388" y="423" text-anchor="middle" fill="#99f6e4">synthetic · PHI-free</text>
+    <rect x="546" y="392" width="226" height="48" rx="24" fill="#134e4a" stroke="#2dd4bf" stroke-width="1.5"/>
+    <text x="659" y="423" text-anchor="middle" fill="#99f6e4">calibrated judges</text>
+    <rect x="796" y="392" width="150" height="48" rx="24" fill="#134e4a" stroke="#2dd4bf" stroke-width="1.5"/>
+    <text x="871" y="423" text-anchor="middle" fill="#99f6e4">CI gate</text>
   </g>
   <!-- ECG line along the bottom -->
   <polyline points="0,560 120,560 140,520 162,600 184,560 320,560 340,536 360,584 380,560 520,560 545,500 572,620 598,560 760,560 780,532 800,588 820,560 960,560 980,516 1002,604 1024,560 1200,560"
