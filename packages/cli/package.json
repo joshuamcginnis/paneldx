@@ -2,15 +2,34 @@
   "name": "@paneldx/cli",
   "version": "0.0.0",
   "private": true,
-  "description": "paneldx CLI: validate, run, generate, cases, gate",
+  "description": "paneldx CLI: validate, run, calibrate, gate, mutate, generate, modify, emit, cohort",
+  "keywords": [
+    "ci-gate",
+    "clinical",
+    "eval",
+    "eval-panels",
+    "evaluation",
+    "llm",
+    "regression-testing"
+  ],
   "license": "Apache-2.0",
-  "bin": {
-    "paneldx": "./src/index.ts"
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/joshuamcginnis/paneldx.git",
+    "directory": "packages/cli"
   },
+  "bin": {
+    "paneldx": "./dist/index.mjs"
+  },
+  "files": [
+    "dist"
+  ],
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "build": "tsdown",
+    "prepack": "pnpm build"
   },
   "dependencies": {
     "@paneldx/adapters": "workspace:*",
@@ -22,5 +41,8 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }

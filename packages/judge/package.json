@@ -3,7 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "description": "paneldx judge: LLM client (OpenAI-compatible), deterministic checks, rubric checks",
+  "keywords": [
+    "eval-panels",
+    "paneldx"
+  ],
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/joshuamcginnis/paneldx.git",
+    "directory": "packages/judge"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -21,5 +30,8 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }
