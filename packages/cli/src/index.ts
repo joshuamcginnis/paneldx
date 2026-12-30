@@ -9,7 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -21,6 +21,8 @@ import {
   type ValidatedPanel,
 } from "@paneldx/core";
 import { Command } from "commander";
+
+import { applyModifiedPanel } from "./apply.ts";
 
 export class CliError extends Error {
   readonly code: number;
@@ -953,7 +955,7 @@ export function buildProgram(): Command {
 
         const { createAiSdkClient, llmConfigFromEnv, generateModifiedDraft, materializeDraft } =
           await import("@paneldx/judge");
-        const { mkdtempSync, rmSync, cpSync, readdirSync } = await import("node:fs");
+        const { mkdtempSync, rmSync, readdirSync } = await import("node:fs");
         const { tmpdir } = await import("node:os");
         const { stringify } = await import("yaml");
 
@@ -1137,88 +1139,12 @@ export function buildProgram(): Command {
             return;
           }
 
-          // atomic, surgical apply:
-          // 1. backup = rename dir aside (same filesystem; restore on any failure).
-          //    NOTE: a kill between rename and completion leaves <dir>.bak-<pid> —
-          //    recover with `mv <dir>.bak-<pid> <dir>`.
-          // 2. dir = backup MINUS panel.yaml/prompts/encounters (gold/, README, and
-          //    everything else preserved verbatim), PLUS draft's versions; unknown
-          //    files inside KEPT encounter dirs are also preserved.
-          const backupDir = `${dir}.bak-${process.pid}`;
-          if (existsSync(backupDir)) {
-            throw new CliError(
-              `stale backup ${backupDir} exists (interrupted earlier apply?) — inspect it, then restore with \`mv "${backupDir}" "${dir}"\` or delete it`,
-              2,
-            );
-          }
-          renameSync(dir, backupDir);
-          const KNOWN_ENCOUNTER_FILES = new Set([
-            "encounter.yaml",
-            "transcript.md",
-            "fhir.json",
-            "reference.md",
-          ]);
-          try {
-            mkdirSync(dir, { recursive: true });
-            for (const dirent of readdirSync(backupDir, { recursive: true, withFileTypes: true })) {
-              const rel = dirent.name.split(sep).join("/");
-              if (
-                rel === "panel.yaml" ||
-                rel.startsWith("prompts/") ||
-                rel.startsWith("encounters/")
-              )
-                continue;
-              if (!dirent.isFile()) continue; // dirs are created on demand (EISDIR fix)
-              const to = join(dir, rel);
-              mkdirSync(dirname(to), { recursive: true });
-              cpSync(join(backupDir, dirent.name), to);
-            }
-            writeFileSync(join(dir, "panel.yaml"), files.get("panel.yaml")!);
-            for (const [rel, content] of files) {
-              if (rel === "panel.yaml") continue;
-              const target = join(dir, rel);
-              mkdirSync(dirname(target), { recursive: true });
-              writeFileSync(target, content);
-            }
-            // preserve unknown files inside KEPT encounter dirs (draft round-trips
-            // only the 4 known files per encounter)
-            for (const encId of draft.encounters.map((e) => e.id)) {
-              const backupEncDir = join(backupDir, "encounters", encId);
-              if (!existsSync(backupEncDir)) continue;
-              for (const dirent of readdirSync(backupEncDir, {
-                recursive: true,
-                withFileTypes: true,
-              })) {
-                if (!dirent.isFile()) continue;
-                const rel = dirent.name.split(sep).join("/");
-                if (KNOWN_ENCOUNTER_FILES.has(rel)) continue;
-                const to = join(dir, "encounters", encId, rel);
-                mkdirSync(dirname(to), { recursive: true });
-                cpSync(join(backupEncDir, dirent.name), to);
-              }
-            }
-          } catch (e) {
-            // same footgun guard as generate --force
-            if (
-              dir === resolve(".") ||
-              dir === resolve("panels") ||
-              dir === (process.env.HOME ?? "")
-            ) {
-              throw new CliError(`refusing to clean ${dir} during failed-apply recovery`, 2);
-            }
-            rmSync(dir, { recursive: true, force: true });
-            try {
-              renameSync(backupDir, dir);
-            } catch (restoreError) {
-              throw new CliError(
-                `apply failed AND restore failed — your panel is intact at ${backupDir}; restore with \`mv "${backupDir}" "${dir}"\`: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`,
-              );
-            }
-            throw new CliError(
-              `apply failed — original panel restored: ${e instanceof Error ? e.message : String(e)}`,
-            );
-          }
-          rmSync(backupDir, { recursive: true, force: true });
+          // atomic, surgical apply — extracted to apply.ts for testability
+          applyModifiedPanel(
+            dir,
+            files,
+            draft.encounters.map((e) => e.id),
+          );
           console.log(`\napplied to ${dir} (backup removed; gold/ and other files preserved)`);
         } finally {
           rmSync(staging, { recursive: true, force: true });

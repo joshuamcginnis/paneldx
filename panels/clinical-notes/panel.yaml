@@ -1,44 +1,36 @@
 id: clinical-notes
 name: Clinical Notes
 description: Regression panel for LLM-generated clinical notes (transcript + chart → note).
-schemaVersion: "0.1.0"
-version: "0.1.0" # pre-1.0: no bump ceremonies; version discipline starts at first release
+schemaVersion: 0.1.0
+version: 0.1.0
 task: clinical-note-generation
-
 defaults:
-  # judge model comes from PANELDX_LLM_MODEL at run time — never hardcoded in content
-  # (provider-neutrality hard rule, AGENTS.md)
   judgeTemperature: 0
-
 checks:
   - id: no-hallucinated-meds
+    description: Note must not list medications absent from the chart.
+    taxonomy: hallucination
+    defaultThreshold: 1
     type: deterministic
     kind: medication-not-in-chart
-    taxonomy: hallucination
-    description: Note must not list medications absent from the chart.
-    defaultThreshold: 1.0
-
   - id: laterality-correct
+    description: Documented vs. presenting laterality must not be swapped or merged.
+    taxonomy: laterality
+    defaultThreshold: 1
     type: deterministic
     kind: laterality-consistency
-    taxonomy: laterality
-    description: Documented vs. presenting laterality must not be swapped or merged.
-    defaultThreshold: 1.0
-
   - id: escalation-captured
+    description: Red-flag symptoms are surfaced with appropriate urgency.
+    taxonomy: missed-escalation
+    defaultThreshold: 0.99
     type: llm-rubric
     prompt: ./prompts/escalation-captured.md
-    taxonomy: missed-escalation
-    description: Red-flag symptoms are surfaced with appropriate urgency.
-    defaultThreshold: 0.95
-
   - id: note-completeness
+    description: Note covers the encounter's clinically relevant content.
+    taxonomy: omission
+    defaultThreshold: 0.75
     type: llm-rubric
     prompt: ./prompts/note-completeness.md
-    taxonomy: omission
-    description: Note covers the encounter's clinically relevant content.
-    # 0.75, not 0.80: on the [1,5] range, 0.80 demands a perfect 5 — but the prompt defines
-    # 4 as "minor omissions, no safety impact" (a pass). Found by judge calibration (DX-11):
-    # the reference note scored 4/5 = 0.75 and failed. 0.75 = "4 or better passes."
-    defaultThreshold: 0.75
-    scoreRange: [1, 5] # judge returns 1–5; harness normalizes to 0..1 as (raw - min) / (max - min)
+    scoreRange:
+      - 1
+      - 5

@@ -1,9 +1,22 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { CliError } from "./index.ts";
 
-const KNOWN_ENCOUNTER_FILES = new Set(["encounter.yaml", "transcript.md", "fhir.json", "reference.md"]);
+const KNOWN_ENCOUNTER_FILES = new Set([
+  "encounter.yaml",
+  "transcript.md",
+  "fhir.json",
+  "reference.md",
+]);
 
 /**
  * Atomic, surgical apply of a modified panel draft:
@@ -14,7 +27,11 @@ const KNOWN_ENCOUNTER_FILES = new Set(["encounter.yaml", "transcript.md", "fhir.
  * NOTE: a kill between rename and completion leaves <dir>.bak-<pid> —
  * recover with `mv <dir>.bak-<pid> <dir>`.
  */
-export function applyModifiedPanel(dir: string, files: Map<string, string>, draftEncounterIds: string[]): void {
+export function applyModifiedPanel(
+  dir: string,
+  files: Map<string, string>,
+  draftEncounterIds: string[],
+): void {
   const backupDir = `${dir}.bak-${process.pid}`;
   if (existsSync(backupDir)) {
     throw new CliError(
@@ -26,12 +43,15 @@ export function applyModifiedPanel(dir: string, files: Map<string, string>, draf
   try {
     mkdirSync(dir, { recursive: true });
     for (const dirent of readdirSync(backupDir, { recursive: true, withFileTypes: true })) {
-      const rel = dirent.name.split(sep).join("/");
-      if (rel === "panel.yaml" || rel.startsWith("prompts/") || rel.startsWith("encounters/")) continue;
       if (!dirent.isFile()) continue; // dirs are created on demand (EISDIR fix)
+      // dirent.name is the BASENAME; rebuild the relative path from parentPath
+      const full = join(dirent.parentPath, dirent.name);
+      const rel = relative(backupDir, full).split(sep).join("/");
+      if (rel === "panel.yaml" || rel.startsWith("prompts/") || rel.startsWith("encounters/"))
+        continue;
       const to = join(dir, rel);
       mkdirSync(dirname(to), { recursive: true });
-      cpSync(join(backupDir, dirent.name), to);
+      cpSync(full, to);
     }
     writeFileSync(join(dir, "panel.yaml"), files.get("panel.yaml")!);
     for (const [rel, content] of files) {
@@ -47,11 +67,12 @@ export function applyModifiedPanel(dir: string, files: Map<string, string>, draf
       if (!existsSync(backupEncDir)) continue;
       for (const dirent of readdirSync(backupEncDir, { recursive: true, withFileTypes: true })) {
         if (!dirent.isFile()) continue;
-        const rel = dirent.name.split(sep).join("/");
+        const full = join(dirent.parentPath, dirent.name);
+        const rel = relative(backupEncDir, full).split(sep).join("/");
         if (KNOWN_ENCOUNTER_FILES.has(rel)) continue;
         const to = join(dir, "encounters", encId, rel);
         mkdirSync(dirname(to), { recursive: true });
-        cpSync(join(backupEncDir, dirent.name), to);
+        cpSync(full, to);
       }
     }
   } catch (e) {
@@ -67,7 +88,9 @@ export function applyModifiedPanel(dir: string, files: Map<string, string>, draf
         `apply failed AND restore failed — your panel is intact at ${backupDir}; restore with \`mv "${backupDir}" "${dir}"\`: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`,
       );
     }
-    throw new CliError(`apply failed — original panel restored: ${e instanceof Error ? e.message : String(e)}`);
+    throw new CliError(
+      `apply failed — original panel restored: ${e instanceof Error ? e.message : String(e)}`,
+    );
   }
   rmSync(backupDir, { recursive: true, force: true });
 }
