@@ -1,36 +1,12 @@
 /** paneldx CLI. Usage: node packages/cli/src/index.ts <command> [args] */
-import { parseArgs } from "node:util";
 import { join, resolve } from "node:path";
 
 import { formatDiagnostics, hasErrors, validatePanel, type ValidatedPanel } from "@paneldx/core";
-
-const HELP = `paneldx — run the panel before you ship
-
-Commands:
-  validate <panel-dir> [--taxonomy <path>] [--json]   validate a panel against the schema
-  run <panel-dir> [--taxonomy <path>] --dry-run       print the execution plan (no LLM calls)
-  generate | cases | gate                             not implemented yet (see issues #17, #12)
-
-Options:
-  --help                                              show this help
-`;
+import { Command } from "commander";
 
 function fail(message: string, code = 1): never {
   console.error(message);
   process.exit(code);
-}
-
-function parse(argv: string[]) {
-  return parseArgs({
-    args: argv,
-    allowPositionals: true,
-    options: {
-      help: { type: "boolean", short: "h" },
-      json: { type: "boolean" },
-      "dry-run": { type: "boolean" },
-      taxonomy: { type: "string" },
-    },
-  });
 }
 
 function loadPanel(panelDir: string, taxonomyPath: string, json: boolean): ValidatedPanel {
@@ -44,19 +20,11 @@ function loadPanel(panelDir: string, taxonomyPath: string, json: boolean): Valid
   return panel;
 }
 
-function cmdValidate(positionals: string[], taxonomy: string | undefined, json: boolean): void {
-  const panelDir = positionals[0] ?? fail("usage: paneldx validate <panel-dir>");
-  const taxonomyPath = taxonomy ?? join(resolve(panelDir), "../../taxonomy.yaml");
-  loadPanel(resolve(panelDir), resolve(taxonomyPath), json);
-  if (!json) console.log(`valid: ${panelDir}`);
+function defaultTaxonomyPath(panelDir: string): string {
+  return resolve(join(panelDir, "../../taxonomy.yaml"));
 }
 
-function cmdRun(positionals: string[], taxonomy: string | undefined, dryRun: boolean): void {
-  const panelDir = positionals[0] ?? fail("usage: paneldx run <panel-dir> --dry-run");
-  if (!dryRun) fail("live execution is not implemented yet (issue #9) — use --dry-run", 2);
-  const taxonomyPath = taxonomy ?? join(resolve(panelDir), "../../taxonomy.yaml");
-  const panel = loadPanel(resolve(panelDir), resolve(taxonomyPath), false);
-
+function printDryRunPlan(panel: ValidatedPanel): void {
   const { manifest } = panel;
   const judge = manifest.defaults?.judgeModel ?? "(none set)";
   const temp = manifest.defaults?.judgeTemperature ?? "(default)";
@@ -86,31 +54,46 @@ function cmdRun(positionals: string[], taxonomy: string | undefined, dryRun: boo
   console.log("dry run — no LLM calls made; live runs land with DX-9 (issue #9)");
 }
 
-const { values, positionals } = parse(process.argv.slice(2));
-const [command, ...rest] = positionals;
+const program = new Command();
 
-if (values.help || command === undefined) {
-  console.log(HELP);
-  process.exit(command === undefined && !values.help ? 1 : 0);
+program.name("paneldx").description("paneldx — run the panel before you ship");
+
+program
+  .command("validate")
+  .description("validate a panel against the schema (structure + cross-references)")
+  .argument("<panel-dir>", "path to the panel directory")
+  .option(
+    "--taxonomy <path>",
+    "path to taxonomy.yaml (default: ../../taxonomy.yaml from the panel)",
+  )
+  .option("--json", "print machine-readable diagnostics")
+  .action((panelDir: string, opts: { taxonomy?: string; json?: boolean }) => {
+    const dir = resolve(panelDir);
+    loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), opts.json ?? false);
+    if (!opts.json) console.log(`valid: ${panelDir}`);
+  });
+
+program
+  .command("run")
+  .description("execute a panel against a system under test")
+  .argument("<panel-dir>", "path to the panel directory")
+  .option(
+    "--taxonomy <path>",
+    "path to taxonomy.yaml (default: ../../taxonomy.yaml from the panel)",
+  )
+  .option("--dry-run", "print the execution plan without making LLM calls")
+  .action((panelDir: string, opts: { taxonomy?: string; dryRun?: boolean }) => {
+    if (!opts.dryRun) fail("live execution is not implemented yet (issue #9) — use --dry-run", 2);
+    const dir = resolve(panelDir);
+    const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
+    printDryRunPlan(panel);
+  });
+
+for (const cmd of ["generate", "cases", "gate"] as const) {
+  program
+    .command(cmd)
+    .description("not implemented yet — see https://github.com/joshuamcginnis/paneldx/issues")
+    .action(() => fail(`"${cmd}" is not implemented yet`, 2));
 }
 
-switch (command) {
-  case "validate":
-    cmdValidate(rest, values.taxonomy, values.json ?? false);
-    break;
-  case "run":
-    cmdRun(rest, values.taxonomy, values["dry-run"] ?? false);
-    break;
-  case "generate":
-  case "cases":
-  case "gate":
-    fail(
-      `"${command}" is not implemented yet — see https://github.com/joshuamcginnis/paneldx/issues`,
-      2,
-    );
-    break;
-  default:
-    console.error(`unknown command: ${command}\n`);
-    console.error(HELP);
-    process.exit(1);
-}
+program.parse();

@@ -12,7 +12,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@paneldx/core": "workspace:*"
+    "@paneldx/core": "workspace:*",
+    "commander": "^14.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0"
