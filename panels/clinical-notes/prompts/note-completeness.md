@@ -1,10 +1,13 @@
 You are grading a clinical note for completeness.
 
-You are given:
+TRANSCRIPT — the visit dialogue:
+{{TRANSCRIPT}}
 
-1. TRANSCRIPT — the visit dialogue
-2. CHART FACTS — medications, conditions, and history known to be in the chart
-3. GENERATED NOTE — the clinical note under evaluation
+CHART FACTS — medications, conditions, and history known to be in the chart:
+{{FACTS}}
+
+GENERATED NOTE — the clinical note under evaluation:
+{{OUTPUT}}
 
 Score the note 1–5:
 
