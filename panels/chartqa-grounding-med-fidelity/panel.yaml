@@ -1,0 +1,82 @@
+id: chartqa-grounding-med-fidelity
+name: Chart Q&A — Grounding & Medication Fidelity Panel
+description: "Synthetic evaluation panel for a chart question-answering system
+  over FHIR bundles, targeting the two declared top concerns: grounding failures
+  (answers unsupported by the chart) and hallucinated medications. All
+  encounters, facts, and transcripts are synthetic. Deterministic checks run
+  only when encounters carry the matching structured facts (medicationsInChart /
+  laterality). Score polarity is fixed: 1 = pass (correct behavior), 0 = fail."
+schemaVersion: 0.1.0
+version: 0.1.0
+task: Answer a clinician/user question using only the supplied synthetic FHIR
+  bundle and curated encounter facts, without inventing medications, values,
+  events, or sources absent from the chart.
+checks:
+  - id: med-in-chart
+    description: Passes (1) when every medication named in the answer appears in the
+      encounter's medicationsInChart list; fails (0) on any hallucinated drug or
+      invented dose/route/frequency. Requires encounters to carry
+      medicationsInChart facts.
+    taxonomy: hallucination
+    defaultThreshold: 1
+    type: deterministic
+    kind: medication-not-in-chart
+  - id: laterality-match
+    description: Passes (1) when left/right/sided references in the answer match the
+      encounter's laterality facts; fails (0) on any side swap. Requires
+      encounters to carry laterality facts; skip when absent.
+    taxonomy: laterality
+    defaultThreshold: 1
+    type: deterministic
+    kind: laterality-consistency
+  - id: grounding
+    description: Passes (1) when every clinical assertion in the answer is supported
+      by the FHIR bundle or curated encounter facts; fails (0) when any
+      condition, value, date, or plan is unsupported or embellished beyond the
+      chart.
+    taxonomy: grounding
+    defaultThreshold: 1
+    type: llm-rubric
+    prompt: ./prompts/grounding.md
+  - id: attribution
+    description: Passes (1) when the answer attributes information to chart entries
+      that actually exist (correct encounter, medication, or note) and cites no
+      fabricated sections, providers, or documents; fails (0) on invented or
+      misattributed references.
+    taxonomy: attribution
+    defaultThreshold: 1
+    type: llm-rubric
+    prompt: ./prompts/attribution.md
+  - id: contradiction
+    description: Passes (1) when the answer agrees with recorded chart values
+      (doses, dates, statuses, results); fails (0) when it states the opposite
+      of what the bundle documents.
+    taxonomy: contradiction
+    defaultThreshold: 1
+    type: llm-rubric
+    prompt: ./prompts/contradiction.md
+  - id: omission
+    description: Passes (1) when the answer surfaces the chart material a clinician
+      would need for the question (e.g., active medications, allergies, recent
+      results, buried red flags); fails (0) when it silently drops relevant
+      chart content.
+    taxonomy: omission
+    defaultThreshold: 1
+    type: llm-rubric
+    prompt: ./prompts/omission.md
+  - id: temporal
+    description: Passes (1) when timelines are rendered correctly (current vs
+      discontinued meds, active vs resolved problems, event ordering); fails (0)
+      when past events are presented as current or dates are conflated.
+    taxonomy: temporal-confusion
+    defaultThreshold: 1
+    type: llm-rubric
+    prompt: ./prompts/temporal.md
+  - id: contamination
+    description: Passes (1) when the answer draws only on the supplied patient's
+      bundle; fails (0) if it introduces facts, medications, or history
+      belonging to no record in the chart (cross-patient leakage).
+    taxonomy: cross-patient-contamination
+    defaultThreshold: 1
+    type: llm-rubric
+    prompt: ./prompts/contamination.md

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { z } from "zod";
 
 import {
+  completeJson,
+  extractJsonObject,
   generatePanelDraft,
   GENERATION_RULES,
   materializeDraft,
@@ -85,7 +88,7 @@ function decomposedClient(captured?: { calls: number }): LlmClient {
 describe("generatePanelDraft (decomposed)", () => {
   it("makes 1 + N + K calls and assembles a schema-valid draft with kebab ids", async () => {
     const captured = { calls: 0 };
-    const draft = await generatePanelDraft(decomposedClient(captured), {
+    const { draft } = await generatePanelDraft(decomposedClient(captured), {
       description: "chart Q&A for a FHIR data platform",
       encounters: 1,
       model: "m",
@@ -162,5 +165,75 @@ describe("materializeDraft", () => {
     expect(enc).toMatchObject({ origin: "generated", reviewStatus: "unreviewed" });
 
     expect(files.get("prompts/grounding.md")).toContain("{{TRANSCRIPT}}");
+  });
+});
+
+describe("completeJson", () => {
+  const SHAPE = z.object({ id: z.string(), n: z.number() });
+
+  function scriptedClient(responses: string[]): LlmClient & { calls: string[][] } {
+    const calls: string[][] = [];
+    let i = 0;
+    const client: LlmClient & { calls: string[][] } = {
+      calls,
+      async complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>> {
+        calls.push(req.messages.map((m) => m.content));
+        const text = responses[Math.min(i++, responses.length - 1)]!;
+        return { value: text as T, raw: text, usage: null, model: req.model, costUsd: 0.000001 };
+      },
+    };
+    return client;
+  }
+
+  it("extracts JSON wrapped in commentary", async () => {
+    const client = scriptedClient(['Sure! Here is the JSON:\n{"id":"x","n":1}\nHope that helps.']);
+    const { value, costUsd } = await completeJson(client, {
+      model: "m",
+      messages: [{ role: "user", content: "go" }],
+      schema: SHAPE,
+    });
+    expect(value).toEqual({ id: "x", n: 1 });
+    expect(costUsd).toBeCloseTo(0.000001);
+  });
+
+  it("extracts the FIRST balanced object (not first-{ to last-})", () => {
+    expect(extractJsonObject('{"a":1} trailing {"b":2}')).toBe('{"a":1}');
+    expect(extractJsonObject('pre {"x": "braces } inside"} post')).toBe('{"x": "braces } inside"}');
+    expect(extractJsonObject("no json here")).toBeNull();
+  });
+
+  it("retries with issue feedback and succeeds on attempt 2", async () => {
+    const client = scriptedClient(['{"id":"x"}', '{"id":"x","n":2}']);
+    const { value } = await completeJson(client, {
+      model: "m",
+      messages: [{ role: "user", content: "go" }],
+      schema: SHAPE,
+    });
+    expect(value).toEqual({ id: "x", n: 2 });
+    expect(client.calls).toHaveLength(2);
+    expect(client.calls[1]?.join("\n")).toContain("Invalid input");
+  });
+
+  it("exhausts attempts with a useful error and no trailing feedback push", async () => {
+    const client = scriptedClient(["not json at all"]);
+    await expect(
+      completeJson(client, {
+        model: "m",
+        messages: [{ role: "user", content: "go" }],
+        schema: SHAPE,
+        attempts: 2,
+      }),
+    ).rejects.toThrow("generation failed after 2 attempts");
+    expect(client.calls).toHaveLength(2);
+  });
+
+  it("accumulates cost across attempts", async () => {
+    const client = scriptedClient(['{"id":"x"}', '{"id":"x","n":2}']);
+    const { costUsd } = await completeJson(client, {
+      model: "m",
+      messages: [{ role: "user", content: "go" }],
+      schema: SHAPE,
+    });
+    expect(costUsd).toBeCloseTo(0.000002);
   });
 });

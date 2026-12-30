@@ -517,12 +517,18 @@ export function buildProgram(): Command {
           prices: env.prices,
         });
 
+        // --out existence check BEFORE the spend (default panels/<id> is checked post-generation)
+        if (opts.out && existsSync(resolve(opts.out)) && !opts.force) {
+          throw new CliError(`${resolve(opts.out)} already exists — pass --force to overwrite`, 2);
+        }
+
         console.log(`generating panel draft (${encounters} encounter(s))…`);
-        const draft = await generatePanelDraft(client, {
+        const { draft, costUsd } = await generatePanelDraft(client, {
           description,
           encounters,
           model: env.model,
         });
+        if (costUsd !== null) console.log(`generation cost: $${costUsd.toFixed(6)}`);
 
         const outDir = resolve(opts.out ?? join("panels", draft.id));
         if (existsSync(outDir) && !opts.force) {
@@ -531,45 +537,57 @@ export function buildProgram(): Command {
 
         // stage to a temp dir and run FULL validation before anything lands
         const staging = mkdtempSync(join(tmpdir(), "paneldx-generate-"));
-        const stagedPanelDir = join(staging, draft.id);
-        const files = materializeDraft(draft);
-        for (const [rel, content] of files) {
-          const target = join(stagedPanelDir, rel);
-          mkdirSync(dirname(target), { recursive: true });
-          writeFileSync(target, content);
-        }
-        const taxonomyPath = resolve(join("taxonomy.yaml"));
-        const { diagnostics, panel } = validatePanel(stagedPanelDir, { taxonomyPath });
-        if (!panel) {
-          console.error(formatDiagnostics(diagnostics));
-          throw new CliError(
-            "generated draft failed validation (see diagnostics above) — refine the description and retry",
+        try {
+          const stagedPanelDir = join(staging, draft.id);
+          const files = materializeDraft(draft);
+          for (const [rel, content] of files) {
+            const target = join(stagedPanelDir, rel);
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, content);
+          }
+          const taxonomyPath = defaultTaxonomyPath(outDir);
+          const { diagnostics, panel } = validatePanel(stagedPanelDir, { taxonomyPath });
+          if (!panel) {
+            console.error(formatDiagnostics(diagnostics));
+            throw new CliError(
+              "generated draft failed validation (see diagnostics above) — refine the description and retry",
+            );
+          }
+
+          console.log(`\ndraft: ${outDir} — ${draft.name}`);
+          console.log(`  checks: ${draft.checks.map((c) => c.id).join(", ")}`);
+          console.log(`  encounters: ${draft.encounters.map((e) => e.id).join(", ")}`);
+          console.log(
+            `  files: ${files.size} (all encounters tagged origin:generated, reviewStatus:unreviewed)`,
           );
-        }
+          if (!opts.yes) {
+            console.log("\nre-run with --yes to write these files");
+            return;
+          }
 
-        console.log(`\ndraft: panels/${draft.id} — ${draft.name}`);
-        console.log(`  checks: ${draft.checks.map((c) => c.id).join(", ")}`);
-        console.log(`  encounters: ${draft.encounters.map((e) => e.id).join(", ")}`);
-        console.log(
-          `  files: ${files.size} (all encounters tagged origin:generated, reviewStatus:unreviewed)`,
-        );
-        if (!opts.yes) {
-          console.log("\nre-run with --yes to write these files");
-          return;
-        }
-
-        if (existsSync(outDir)) {
+          if (existsSync(outDir)) {
+            // rmSync footgun guard: never delete a root-ish directory
+            const repoRoot = resolve(".");
+            const home = process.env.HOME ?? "";
+            const panelsRoot = resolve("panels");
+            if (outDir === repoRoot || outDir === panelsRoot || (home && outDir === home)) {
+              throw new CliError(`refusing to --force-delete ${outDir}`, 2);
+            }
+            const { rmSync } = await import("node:fs");
+            rmSync(outDir, { recursive: true });
+          }
+          mkdirSync(dirname(outDir), { recursive: true });
+          cpSync(stagedPanelDir, outDir, { recursive: true });
+          console.log(`\nwrote ${outDir} (${readdirSync(outDir).length} entries)`);
+          console.log(
+            "next: review the generated content, then `paneldx validate " +
+              outDir +
+              "` and set reviewStatus as you go",
+          );
+        } finally {
           const { rmSync } = await import("node:fs");
-          rmSync(outDir, { recursive: true });
+          rmSync(staging, { recursive: true, force: true });
         }
-        mkdirSync(dirname(outDir), { recursive: true });
-        cpSync(stagedPanelDir, outDir, { recursive: true });
-        console.log(`\nwrote ${outDir} (${readdirSync(outDir).length} entries)`);
-        console.log(
-          "next: review the generated content, then `paneldx validate " +
-            outDir +
-            "` and set reviewStatus as you go",
-        );
       },
     );
 
