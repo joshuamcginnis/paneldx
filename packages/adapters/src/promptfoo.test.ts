@@ -66,7 +66,7 @@ describe("emitPromptfooConfig", () => {
     const { yaml, harnessOnly } = emitPromptfooConfig(makePanel());
     const config = parse(yaml) as {
       tests: { vars: Record<string, string>; assert: Record<string, unknown>[] }[];
-      paneldx: { harnessOnly: string[] };
+      metadata: { paneldx: { harnessOnly: string[] } };
     };
 
     expect(config.tests).toHaveLength(1);
