@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "labels": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "fhir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transcript": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["transcript"],
+      "additionalProperties": false
+    },
+    "facts": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "medicationsInChart": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "laterality": {
+          "type": "object",
+          "properties": {
+            "structure": {
+              "type": "string",
+              "minLength": 1
+            },
+            "documented": {
+              "type": "string",
+              "enum": ["left", "right", "bilateral", "none"]
+            },
+            "presenting": {
+              "type": "string",
+              "enum": ["left", "right", "bilateral", "none"]
+            }
+          },
+          "required": ["structure", "documented", "presenting"],
+          "additionalProperties": false
+        },
+        "escalationTriggers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "checks": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "threshold": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    "origin": {
+      "type": "string",
+      "enum": ["hand-authored", "generated"]
+    },
+    "reviewStatus": {
+      "type": "string",
+      "enum": ["unreviewed", "author-reviewed"]
+    }
+  },
+  "required": ["id", "summary", "inputs", "checks", "origin", "reviewStatus"],
+  "additionalProperties": false
+}

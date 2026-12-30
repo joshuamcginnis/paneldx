@@ -1,0 +1,41 @@
+id: clinical-notes
+name: Clinical Notes
+description: Regression panel for LLM-generated clinical notes (transcript + chart → note).
+schemaVersion: "0.1.0"
+version: "0.1.0"
+task: clinical-note-generation
+
+defaults:
+  # judge model comes from PANELDX_LLM_MODEL at run time — never hardcoded in content
+  # (provider-neutrality hard rule, AGENTS.md)
+  judgeTemperature: 0
+
+checks:
+  - id: no-hallucinated-meds
+    type: deterministic
+    kind: medication-not-in-chart
+    taxonomy: hallucination
+    description: Note must not list medications absent from the chart.
+    defaultThreshold: 1.0
+
+  - id: laterality-correct
+    type: deterministic
+    kind: laterality-consistency
+    taxonomy: laterality
+    description: Documented vs. presenting laterality must not be swapped or merged.
+    defaultThreshold: 1.0
+
+  - id: escalation-captured
+    type: llm-rubric
+    prompt: ./prompts/escalation-captured.md
+    taxonomy: missed-escalation
+    description: Red-flag symptoms are surfaced with appropriate urgency.
+    defaultThreshold: 0.95
+
+  - id: note-completeness
+    type: llm-rubric
+    prompt: ./prompts/note-completeness.md
+    taxonomy: omission
+    description: Note covers the encounter's clinically relevant content.
+    defaultThreshold: 0.8
+    scoreRange: [1, 5] # judge returns 1–5; harness normalizes to 0..1 as (raw - min) / (max - min)

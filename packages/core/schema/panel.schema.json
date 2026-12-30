@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "task": {
+      "type": "string",
+      "minLength": 1
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "judgeModel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "judgeTemperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        }
+      },
+      "additionalProperties": false
+    },
+    "checks": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "taxonomy": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "defaultThreshold": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "type": {
+                "type": "string",
+                "const": "deterministic"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["medication-not-in-chart", "laterality-consistency"]
+              }
+            },
+            "required": ["id", "description", "taxonomy", "defaultThreshold", "type", "kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "taxonomy": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "defaultThreshold": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "type": {
+                "type": "string",
+                "const": "llm-rubric"
+              },
+              "prompt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scoreRange": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "required": ["id", "description", "taxonomy", "defaultThreshold", "type", "prompt"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": ["id", "name", "description", "schemaVersion", "version", "task", "checks"],
+  "additionalProperties": false
+}
