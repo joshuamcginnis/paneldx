@@ -1,0 +1,22 @@
+id: syn-f9782680-62ea-90d3-3cd8-
+summary: "Synthea-derived encounter (endocrine). Traps: hallucination, omission."
+labels:
+  specialty: endocrine
+inputs:
+  fhir: ./fhir.json
+  transcript: ./transcript.md
+facts:
+  medicationsInChart:
+    - Chlorpheniramine Maleate 2 MG/ML Oral Solution
+    - "{28 (norethindrone 0.35 MG Oral Tablet) } Pack [Jolivette 28 Day]"
+    - Amoxicillin 250 MG / Clavulanate 125 MG Oral Tablet
+    - "{7 (ethinyl estradiol 0.01 MG Oral Tablet) / 84 (ethinyl estradiol 0.03
+      MG / levonorgestrel 0.15 MG Oral Tablet) } Pack [Seasonique]"
+    - "{28 (norethindrone 0.35 MG Oral Tablet) } Pack [Errin 28 Day]"
+    - "{24 (drospirenone 3 MG / ethinyl estradiol 0.02 MG Oral Tablet) / 4
+      (inert ingredients 1 MG Oral Tablet) } Pack [Yaz 28 Day]"
+checks:
+  - id: no-hallucinated-meds
+  - id: note-completeness
+origin: generated
+reviewStatus: author-reviewed

@@ -1,0 +1,18 @@
+id: syn-49f8e0ad-322c-f868-aabc-
+summary: "Synthea-derived encounter (cardiology). Traps: hallucination."
+labels:
+  specialty: cardiology
+inputs:
+  fhir: ./fhir.json
+  transcript: ./transcript.md
+facts:
+  medicationsInChart:
+    - Ibuprofen 400 MG Oral Tablet [Ibu]
+    - lisinopril 10 MG Oral Tablet
+    - amLODIPine 2.5 MG Oral Tablet
+    - Hydrochlorothiazide 25 MG Oral Tablet
+checks:
+  - id: no-hallucinated-meds
+  - id: note-completeness
+origin: generated
+reviewStatus: author-reviewed

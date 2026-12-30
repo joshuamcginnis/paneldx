@@ -1,0 +1,20 @@
+id: syn-e0f5322e-112d-d9b7-0c88-
+summary: "Synthea-derived encounter (cardiology). Traps: hallucination, omission."
+labels:
+  specialty: cardiology
+inputs:
+  fhir: ./fhir.json
+  transcript: ./transcript.md
+facts:
+  medicationsInChart:
+    - diphenhydrAMINE Hydrochloride 25 MG Oral Tablet
+    - "{28 (norethindrone 0.35 MG Oral Tablet) } Pack [Jolivette 28 Day]"
+    - "{28 (norethindrone 0.35 MG Oral Tablet) } Pack [Camila 28 Day]"
+    - lisinopril 10 MG Oral Tablet
+    - amLODIPine 2.5 MG Oral Tablet
+    - Hydrochlorothiazide 25 MG Oral Tablet
+checks:
+  - id: no-hallucinated-meds
+  - id: note-completeness
+origin: generated
+reviewStatus: author-reviewed
