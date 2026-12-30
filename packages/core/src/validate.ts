@@ -179,7 +179,7 @@ export function validatePanel(
   } else {
     const dirents = readdirSync(encountersDir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .toSorted((a, b) => a.name.localeCompare(b.name));
     if (dirents.length === 0) {
       diagnostics.push(
         warn({
