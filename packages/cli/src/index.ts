@@ -86,7 +86,14 @@ function printDryRunPlan(panel: ValidatedPanel): void {
 export function buildProgram(): Command {
   const program = new Command();
 
-  program.name("paneldx").description("paneldx — run the panel before you ship");
+  program
+    .name("paneldx")
+    .description("paneldx — run the panel before you ship")
+    // ../package.json resolves in-repo (src/, dist/) and in the published tarball
+    .version(
+      JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version,
+      "-V, --version",
+    );
 
   program
     .command("validate")

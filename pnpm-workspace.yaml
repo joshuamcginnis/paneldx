@@ -6,3 +6,9 @@ packages:
 # Supply-chain posture: block postinstall scripts by default, avoid
 # freshly-published versions (minutes).
 minimumReleaseAge: 1440
+
+# explicit denials (auditable; silences "awaiting approval" prompts):
+# tsdown ships agent skills — we do not grant dependencies agent instructions
+permissions:
+  tsdown:
+    skills: false
