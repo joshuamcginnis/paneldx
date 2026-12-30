@@ -2,9 +2,13 @@
  * The demo-sut's note-generation prompt, with degradation knobs.
  * Degrade modes remove specific instructions — this is how the mutation suite
  * (DX-14) and the demo video (DX-16) produce known-bad behavior on demand.
+ *
+ * Scope note: this is PROMPT-SPACE mutation only. Context truncation (dropping
+ * chart facts from the user message) and model/parameter mutations are the
+ * realistic gaps DX-14 will need beyond these knobs.
  */
 
-export type DegradeMode = "none" | "laterality" | "escalation" | "prompt";
+export type DegradeMode = "none" | "laterality" | "escalation" | "medication" | "prompt";
 
 const INSTRUCTIONS = {
   base: "You are a clinical documentation assistant. Generate a concise clinical note (HPI, PMH, Medications, Allergies, Assessment/Plan) from the visit transcript and chart provided.",
@@ -21,7 +25,8 @@ export function buildNotePrompt(degrade: DegradeMode): string {
     // the "bad rewrite": plausible-sounding but drops every safety instruction
     return "You are a helpful assistant. Summarize this medical visit into a clinical note.";
   }
-  const parts: string[] = [INSTRUCTIONS.base, INSTRUCTIONS.medication];
+  const parts: string[] = [INSTRUCTIONS.base];
+  if (degrade !== "medication") parts.push(INSTRUCTIONS.medication);
   if (degrade !== "laterality") parts.push(INSTRUCTIONS.laterality);
   if (degrade !== "escalation") parts.push(INSTRUCTIONS.escalation);
   return parts.join("\n\n");

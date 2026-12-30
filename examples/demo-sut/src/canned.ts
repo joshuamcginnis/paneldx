@@ -4,6 +4,9 @@
  * "good" passes all clinical-notes checks; "bad" trips laterality + hallucination.
  */
 
+// NOTE: "Lisinopril discussed — not started" below is deliberately DOSE-LESS:
+// the v0 medication heuristic only detects meds with doses or in a Medications
+// section, so this line passes. If the check gains a drug lexicon, update this.
 export const CANNED_GOOD = `HPI: 58M presents with one month of right knee pain, worse descending stairs.
 History of left total knee arthroplasty (2019), well-functioning.
 Reports exertional chest pressure when climbing stairs, resolving with rest.

@@ -1,12 +1,27 @@
 #!/usr/bin/env node
-/** demo-sut CLI: node examples/demo-sut/src/index.ts [--port 8787] [--mode live|mock] [--degrade none|laterality|escalation|prompt] [--mock-note good|bad] */
+/** demo-sut CLI: node examples/demo-sut/src/index.ts [--port 8787] [--mode live|mock] [--degrade none|laterality|escalation|medication|prompt] [--mock-note good|bad] */
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { createAiSdkClient, llmConfigFromEnv } from "@paneldx/judge";
 
-import { startServer, type DemoSutConfig } from "./server.ts";
+import { startServer, stopServer, type DemoSutConfig } from "./server.ts";
+
+const USAGE = `demo-sut — reference system-under-test
+
+Options:
+  --port <n>                          listen port (default 8787)
+  --mode <mock|live>                  mock = canned notes (free); live = real LLM via PANELDX_LLM_* env
+  --degrade <none|laterality|escalation|medication|prompt>
+                                      drop one safety instruction (mutation testing)
+  --mock-note <good|bad>              canned note to serve in mock mode
+`;
+
+function fail(message: string): never {
+  console.error(`${message}\n\n${USAGE}`);
+  process.exit(1);
+}
 
 const { values } = parseArgs({
   options: {
@@ -17,18 +32,27 @@ const { values } = parseArgs({
   },
 });
 
+// no silent fallbacks: a typo'd knob must fail loudly (mutation testing depends on it)
+const port = Number(values.port);
+if (!Number.isInteger(port) || port <= 0 || port > 65535) fail(`invalid --port: "${values.port}"`);
+if (values.mode !== "mock" && values.mode !== "live") fail(`invalid --mode: "${values.mode}"`);
+const DEGRADES = ["none", "laterality", "escalation", "medication", "prompt"] as const;
+if (!DEGRADES.includes(values.degrade as (typeof DEGRADES)[number]))
+  fail(`invalid --degrade: "${values.degrade}"`);
+if (values["mock-note"] !== "good" && values["mock-note"] !== "bad")
+  fail(`invalid --mock-note: "${values["mock-note"]}"`);
+
 const config: DemoSutConfig = {
-  port: Number(values.port),
-  mode: values.mode === "live" ? "live" : "mock",
-  degrade: (["none", "laterality", "escalation", "prompt"].includes(values.degrade ?? "")
-    ? values.degrade
-    : "none") as DemoSutConfig["degrade"],
-  mockNote: values["mock-note"] === "bad" ? "bad" : "good",
+  port,
+  mode: values.mode,
+  degrade: values.degrade as DemoSutConfig["degrade"],
+  mockNote: values["mock-note"],
   model: "demo-sut",
 };
 
 const invokedAs = process.argv[1] ? realpathSync(process.argv[1]) : "";
 if (invokedAs === fileURLToPath(import.meta.url)) {
+  let server;
   if (config.mode === "live") {
     try {
       process.loadEnvFile();
@@ -42,14 +66,13 @@ if (invokedAs === fileURLToPath(import.meta.url)) {
       baseURL: env.baseURL,
       prices: env.prices,
     });
-    const server = await startServer(config, client);
+    server = await startServer(config, client);
     console.log(`demo-sut live on :${config.port} (degrade=${config.degrade}, model=${env.model})`);
-    process.on("SIGINT", () => server.close(() => process.exit(0)));
   } else {
-    const server = await startServer(config);
+    server = await startServer(config);
     console.log(
       `demo-sut mock on :${config.port} (mock-note=${config.mockNote}, degrade=${config.degrade} ignored in mock mode)`,
     );
-    process.on("SIGINT", () => server.close(() => process.exit(0)));
   }
+  process.on("SIGINT", () => void stopServer(server).then(() => process.exit(0)));
 }
