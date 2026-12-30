@@ -6,6 +6,10 @@
       "type": "string",
       "const": "check"
     },
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
     "panelId": {
       "type": "string",
       "minLength": 1
@@ -93,6 +97,7 @@
   },
   "required": [
     "type",
+    "runId",
     "panelId",
     "panelVersion",
     "encounterId",

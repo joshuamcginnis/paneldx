@@ -23,14 +23,20 @@ function optionalPrice(name: string): number | undefined {
   return parsed;
 }
 
-/** LLM access config from env (provider-neutral; see AGENTS.md hard rules). */
-export function llmConfigFromEnv(): LlmEnvConfig {
+/** LLM access config from env (provider-neutral; see AGENTS.md hard rules).
+ *  modelFallback (e.g. a panel's defaults.judgeModel) is used when PANELDX_LLM_MODEL is unset. */
+export function llmConfigFromEnv(modelFallback?: string): LlmEnvConfig {
   const inputPerM = optionalPrice("PANELDX_LLM_INPUT_PRICE_PER_M");
   const outputPerM = optionalPrice("PANELDX_LLM_OUTPUT_PRICE_PER_M");
+  const apiKey = required("PANELDX_LLM_API_KEY");
+  const baseURL = required("PANELDX_LLM_BASE_URL");
+  const model = process.env.PANELDX_LLM_MODEL ?? modelFallback;
+  if (!model)
+    throw new Error("missing env var PANELDX_LLM_MODEL — set it or a panel defaults.judgeModel");
   return {
-    apiKey: required("PANELDX_LLM_API_KEY"),
-    baseURL: required("PANELDX_LLM_BASE_URL"),
-    model: required("PANELDX_LLM_MODEL"),
+    apiKey,
+    baseURL,
+    model,
     prices: inputPerM !== undefined && outputPerM !== undefined ? { inputPerM, outputPerM } : null,
   };
 }

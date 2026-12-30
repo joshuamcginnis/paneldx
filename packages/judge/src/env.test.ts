@@ -44,6 +44,17 @@ describe("llmConfigFromEnv", () => {
     expect(() => llmConfigFromEnv()).toThrow("PANELDX_LLM_API_KEY");
   });
 
+  it("uses the model fallback only when PANELDX_LLM_MODEL is unset", () => {
+    setEnv({ PANELDX_LLM_API_KEY: "k", PANELDX_LLM_BASE_URL: "u" });
+    expect(llmConfigFromEnv("panel-model").model).toBe("panel-model");
+
+    setEnv({ PANELDX_LLM_API_KEY: "k", PANELDX_LLM_BASE_URL: "u", PANELDX_LLM_MODEL: "env-model" });
+    expect(llmConfigFromEnv("panel-model").model).toBe("env-model");
+
+    setEnv({ PANELDX_LLM_API_KEY: "k", PANELDX_LLM_BASE_URL: "u" });
+    expect(() => llmConfigFromEnv()).toThrow("PANELDX_LLM_MODEL");
+  });
+
   it("parses prices when both are set, rejects partial/garbage", () => {
     setEnv({
       PANELDX_LLM_API_KEY: "k",

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -159,6 +160,73 @@ describe("paneldx run", () => {
     const out = logs.join("\n");
     expect(out).toContain("panel test-panel v0.1.0");
     expect(out).toContain("executions: 1 (1 deterministic, 0 llm-rubric)");
+  });
+});
+
+describe("paneldx run — env and entrypoint", () => {
+  it("errors clearly when rubric checks exist but PANELDX_LLM_* is unset", async () => {
+    const root = mkdtempSync(join(tmpdir(), "paneldx-cli-rubric-"));
+    writeFileSync(join(root, "taxonomy.yaml"), stringify(TAXONOMY));
+    const panelDir = join(root, "panels", "test-panel");
+    const encDir = join(panelDir, "encounters", "enc-0001");
+    mkdirSync(encDir, { recursive: true });
+    mkdirSync(join(panelDir, "prompts"), { recursive: true });
+    writeFileSync(
+      join(panelDir, "panel.yaml"),
+      stringify({
+        ...MANIFEST,
+        checks: [
+          ...MANIFEST.checks,
+          {
+            id: "some-rubric",
+            type: "llm-rubric",
+            prompt: "./prompts/rubric.md",
+            taxonomy: "hallucination",
+            description: "d",
+            defaultThreshold: 0.8,
+          },
+        ],
+      }),
+    );
+    writeFileSync(join(panelDir, "prompts", "rubric.md"), "Grade {{OUTPUT}}");
+    writeFileSync(join(encDir, "encounter.yaml"), stringify(ENCOUNTER));
+    writeFileSync(join(encDir, "transcript.md"), "dialogue");
+
+    const saved = { ...process.env };
+    delete process.env.PANELDX_LLM_API_KEY;
+    delete process.env.PANELDX_LLM_BASE_URL;
+    delete process.env.PANELDX_LLM_MODEL;
+    try {
+      await expect(
+        buildProgram().parseAsync([
+          "node",
+          "paneldx",
+          "run",
+          panelDir,
+          "--sut",
+          "http://127.0.0.1:1",
+        ]),
+      ).rejects.toMatchObject({ message: expect.stringContaining("PANELDX_LLM_API_KEY") });
+    } finally {
+      process.env = saved;
+    }
+  });
+
+  it("entrypoint exits 2 with a clean message (no stack trace) when --sut is missing", () => {
+    const { panelDir } = makePanel();
+    const result = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, "index.ts"), "run", panelDir],
+      {
+        cwd: tmpdir(), // no .env here
+        env: { PATH: process.env.PATH ?? "" },
+        encoding: "utf8",
+        timeout: 60_000,
+      },
+    );
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("live runs require --sut");
+    expect(result.stderr).not.toMatch(/\n\s+at \S+/); // no stack frames
   });
 });
 

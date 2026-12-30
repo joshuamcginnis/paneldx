@@ -65,7 +65,7 @@ function printDryRunPlan(panel: ValidatedPanel): void {
     }
   }
   console.log(`\nexecutions: ${total} (${total - rubric} deterministic, ${rubric} llm-rubric)`);
-  console.log("dry run — no LLM calls made; live runs land with DX-9 (issue #9)");
+  console.log("dry run — no LLM calls made");
 }
 
 export function buildProgram(): Command {
@@ -119,10 +119,11 @@ export function buildProgram(): Command {
       "base URL of the SUT's OpenAI-compatible endpoint (e.g. http://127.0.0.1:8787)",
     )
     .option("--out <path>", "results.jsonl output path (default: .paneldx/results.jsonl)")
+    .option("--timeout <ms>", "per-call timeout for SUT/judge calls in ms (default 60000)")
     .action(
       async (
         panelDir: string,
-        opts: { taxonomy?: string; dryRun?: boolean; sut?: string; out?: string },
+        opts: { taxonomy?: string; dryRun?: boolean; sut?: string; out?: string; timeout?: string },
       ) => {
         const dir = resolve(panelDir);
         const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
@@ -140,7 +141,7 @@ export function buildProgram(): Command {
         if (hasRubric) {
           let env;
           try {
-            env = llmConfigFromEnv();
+            env = llmConfigFromEnv(panel.manifest.defaults?.judgeModel);
           } catch (e) {
             throw new CliError(e instanceof Error ? e.message : String(e));
           }
@@ -155,9 +156,15 @@ export function buildProgram(): Command {
           };
         }
 
+        const timeoutMs = opts.timeout ? Number(opts.timeout) : 60_000;
+        if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
+          throw new CliError(`invalid --timeout: "${opts.timeout}"`, 2);
+        const signal = AbortSignal.timeout(timeoutMs);
+
         const outPath = resolve(opts.out ?? ".paneldx/results.jsonl");
         const { run, checks } = await runPanel(panel, {
           sutUrl: opts.sut,
+          signal,
           ...(llm !== undefined ? { llm } : {}),
         });
         mkdirSync(dirname(outPath), { recursive: true });
@@ -172,9 +179,12 @@ export function buildProgram(): Command {
         const cost = run.totals.costUsd;
         console.log(
           `\n${run.totals.passed}/${run.totals.checks} checks passed across ${run.totals.encounters} encounter(s)` +
-            (cost === null ? "" : ` — cost $${cost.toFixed(6)}`),
+            (run.totals.errors > 0 ? ` — ${run.totals.errors} encounter(s) errored` : "") +
+            (cost === null ? "" : ` — judge cost $${cost.toFixed(6)}`),
         );
         console.log(`results: ${outPath}`);
+        if (run.totals.errors > 0)
+          throw new CliError(`${run.totals.errors} encounter(s) errored — run incomplete`);
       },
     );
 
@@ -198,7 +208,7 @@ if (invokedAs === fileURLToPath(import.meta.url)) {
     // no .env — fine
   }
   try {
-    buildProgram().parse();
+    await buildProgram().parseAsync();
   } catch (e) {
     if (e instanceof CliError) {
       console.error(e.message);

@@ -8,22 +8,47 @@ import { describe, expect, it } from "vitest";
 import { runPanel } from "./runner.ts";
 import type { CompletionRequest, CompletionResult, LlmClient } from "./types.ts";
 
-/** minimal two-check panel fixture (1 deterministic, 1 rubric) */
-function makePanel(): ValidatedPanel {
+/** minimal two-check panel fixture (1 deterministic, 1 rubric), 1–2 encounters */
+function makePanel(twoEncounters = false): ValidatedPanel {
   const root = mkdtempSync(join(tmpdir(), "paneldx-runner-"));
   const dir = join(root, "panels", "test-panel");
-  const encDir = join(dir, "encounters", "enc-0001");
   mkdirSync(join(dir, "prompts"), { recursive: true });
-  mkdirSync(encDir, { recursive: true });
   writeFileSync(
     join(dir, "prompts", "rubric.md"),
     "Grade.\nFACTS:\n{{FACTS}}\nNOTE:\n{{OUTPUT}}\nJSON {score, rationale}",
   );
-  writeFileSync(join(encDir, "transcript.md"), "patient: right knee pain");
-  writeFileSync(
-    join(encDir, "encounter.yaml"),
-    "not-parsed-here", // runner consumes ValidatedPanel, not files — see below
-  );
+
+  const encounters: ValidatedPanel["encounters"] = [
+    {
+      id: "enc-0001",
+      summary: "s",
+      labels: { specialty: "orthopedics" },
+      inputs: { transcript: "./transcript.md" },
+      facts: { medicationsInChart: ["ibuprofen 400mg PRN"] },
+      checks: [{ id: "no-hallucinated-meds" }, { id: "some-rubric", threshold: 0.9 }],
+      origin: "hand-authored",
+      reviewStatus: "author-reviewed",
+    },
+  ];
+  const enc1Dir = join(dir, "encounters", "enc-0001");
+  mkdirSync(enc1Dir, { recursive: true });
+  writeFileSync(join(enc1Dir, "transcript.md"), "patient: right knee pain");
+
+  if (twoEncounters) {
+    encounters.push({
+      id: "enc-0002",
+      summary: "s",
+      labels: { specialty: "cardiology" },
+      inputs: { transcript: "./transcript.md" },
+      facts: { medicationsInChart: ["ibuprofen 400mg PRN"] },
+      checks: [{ id: "no-hallucinated-meds" }, { id: "some-rubric" }],
+      origin: "hand-authored",
+      reviewStatus: "author-reviewed",
+    });
+    const enc2Dir = join(dir, "encounters", "enc-0002");
+    mkdirSync(enc2Dir, { recursive: true });
+    writeFileSync(join(enc2Dir, "transcript.md"), "SUT-FAIL");
+  }
 
   return {
     dir,
@@ -53,18 +78,7 @@ function makePanel(): ValidatedPanel {
         },
       ],
     },
-    encounters: [
-      {
-        id: "enc-0001",
-        summary: "s",
-        labels: { specialty: "orthopedics" },
-        inputs: { transcript: "./transcript.md" },
-        facts: { medicationsInChart: ["ibuprofen 400mg PRN"] },
-        checks: [{ id: "no-hallucinated-meds" }, { id: "some-rubric", threshold: 0.9 }],
-        origin: "hand-authored",
-        reviewStatus: "author-reviewed",
-      },
-    ],
+    encounters,
   };
 }
 
@@ -88,6 +102,11 @@ async function withMockSut(note: string, fn: (url: string) => Promise<void>): Pr
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
+      if (body.includes("SUT-FAIL")) {
+        res.writeHead(500, { "content-type": "text/plain" });
+        res.end("boom");
+        return;
+      }
       res.writeHead(200, { "content-type": "application/json" });
       res.end(
         JSON.stringify({
@@ -125,10 +144,16 @@ describe("runPanel", () => {
       });
 
       expect(RunRecordSchema.parse(run)).toMatchObject({
-        totals: { encounters: 1, checks: 2, passed: 2, failed: 0 },
+        totals: { encounters: 1, checks: 2, passed: 2, failed: 0, errors: 0 },
       });
+      expect(run.runId).toBeTruthy();
+      expect(run.durationMs).toBe(0);
       expect(run.totals.costUsd).toBeCloseTo(0.000001);
-      for (const record of checks) expect(CheckRecordSchema.parse(record)).toBeDefined();
+      for (const record of checks) {
+        expect(CheckRecordSchema.parse(record)).toBeDefined();
+        expect(record.runId).toBe(run.runId);
+        expect(record.ts).toBe("2026-12-30T00:00:00.000Z");
+      }
 
       const det = checks.find((c) => c.checkType === "deterministic");
       expect(det).toMatchObject({ score: 1, threshold: 1.0, pass: true });
@@ -146,12 +171,40 @@ describe("runPanel", () => {
         now: NOW,
       });
 
-      expect(run.totals).toMatchObject({ passed: 0, failed: 2 });
+      expect(run.totals).toMatchObject({ passed: 0, failed: 2, errors: 0 });
       const det = checks.find((c) => c.checkType === "deterministic");
       expect(det).toMatchObject({ score: 0, pass: false });
       expect(det?.detail).toContain("lisinopril");
       const rub = checks.find((c) => c.checkType === "llm-rubric");
       expect(rub).toMatchObject({ score: 0.85, threshold: 0.9, pass: false });
+    });
+  });
+
+  it("records a failed SUT call per encounter and completes the run", async () => {
+    const panel = makePanel(true);
+    await withMockSut("Medications: ibuprofen 400mg PRN.", async (url) => {
+      const { run, checks } = await runPanel(panel, {
+        sutUrl: url,
+        llm: { client: judgeClient(1), model: "judge-m" },
+        now: NOW,
+      });
+
+      // enc-0001 passes both; enc-0002's SUT call 500s → both its checks recorded failed
+      expect(run.totals).toMatchObject({
+        encounters: 2,
+        checks: 4,
+        passed: 2,
+        failed: 2,
+        errors: 1,
+      });
+      const errored = checks.filter((c) => c.encounterId === "enc-0002");
+      expect(errored).toHaveLength(2);
+      for (const record of errored) {
+        expect(record).toMatchObject({ score: 0, pass: false });
+        expect(record.detail).toContain("SUT error:");
+      }
+      // the good encounter's results are preserved, not lost
+      expect(checks.filter((c) => c.encounterId === "enc-0001").every((c) => c.pass)).toBe(true);
     });
   });
 

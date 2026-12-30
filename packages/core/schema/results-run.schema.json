@@ -6,6 +6,10 @@
       "type": "string",
       "const": "run"
     },
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
     "panelId": {
       "type": "string",
       "minLength": 1
@@ -24,6 +28,10 @@
     "ts": {
       "type": "string",
       "minLength": 1
+    },
+    "durationMs": {
+      "type": "number",
+      "minimum": 0
     },
     "totals": {
       "type": "object",
@@ -48,14 +56,19 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "errors": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
         "costUsd": {
           "type": ["number", "null"]
         }
       },
-      "required": ["encounters", "checks", "passed", "failed", "costUsd"],
+      "required": ["encounters", "checks", "passed", "failed", "errors", "costUsd"],
       "additionalProperties": false
     }
   },
-  "required": ["type", "panelId", "panelVersion", "sut", "ts", "totals"],
+  "required": ["type", "runId", "panelId", "panelVersion", "sut", "ts", "durationMs", "totals"],
   "additionalProperties": false
 }
