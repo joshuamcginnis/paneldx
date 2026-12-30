@@ -40,22 +40,28 @@ pnpm paneldx run panels/clinical-notes --dry-run  # execution plan, no LLM calls
 ```
 
 A live run needs a judge endpoint (any OpenAI-compatible API) and a system under test —
-`examples/demo-sut` is a reference one:
+`examples/demo-sut` is a reference one (mock mode serves a canned note, free; `--mode live`
+drafts notes via your `PANELDX_LLM_*` endpoint):
 
 ```bash
 cp .env.example .env   # PANELDX_LLM_API_KEY / BASE_URL / MODEL — any provider you choose
 
-pnpm paneldx run panels/clinical-notes            # live: judge grades the SUT's notes
+node examples/demo-sut/src/index.ts &        # http://127.0.0.1:8787 (kill %1 when done)
+pnpm paneldx run panels/clinical-notes --sut http://127.0.0.1:8787
+
+# bless the first run as the baseline, then gate any later run against it
+cp .paneldx/results.jsonl .paneldx/baseline.jsonl
 pnpm paneldx gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl
 ```
 
-Gate output looks like (a degraded SUT, real output trimmed):
+Gate output looks like (a degraded SUT — `--degrade medication` — real output trimmed):
 
 ```
 REGRESSIONS (pass → fail):
   ✗ ortho-0001/no-hallucinated-meds [specialty=orthopedics, …]  1.00→0.00  medication(s) not in chart: lisinopril
   ✗ ortho-0001/laterality-correct  [specialty=orthopedics, …]  1.00→0.00  presenting side "left" != expected "right"…
   ✗ ortho-0001/escalation-captured [specialty=orthopedics, …]  1.00→0.00  trigger dismissed with 'no action needed'…
+  ✗ ortho-0001/note-completeness   [specialty=orthopedics, …]  1.00→0.25  laterality swapped, allergy omitted…
 by slice:
   specialty=orthopedics: 4/4 regressed ✗
 judge cost: $0.000707 (baseline $0.000709, Δ $-0.000001)
@@ -87,10 +93,10 @@ Numbers from this repo's own runs (judge: a mid-tier open model via OpenAI-compa
 
 | Claim | Evidence |
 | --- | --- |
-| Full panel run costs ≈ **$0.001** | 4 encounters × (SUT + 2 rubric judges); see `results.jsonl` cost fields |
+| Full panel run costs ≈ **$0.001** | 4 encounters × 4 checks (2 deterministic, 2 LLM-rubric); measured $0.0007 judge cost — see `.paneldx/results.jsonl` after any `run` |
 | Judge calibration: **precision 1.00 / recall 1.00** | `panels/clinical-notes/gold/` — n=2 per check; small, growing, honestly labeled |
 | Calibration catches miscalibration | Dogfood run flagged note-completeness 0.80 threshold on a [1,5] rubric → corrected to 0.75 |
-| Mutation suite is honest about misses | 2/6 seeded degradations caught, 1 degraded, rest **survived** — prompt-space mutants don't fool a robust SUT; context-space ones do. Run `mutate` against *your* system to learn which |
+| Mutation suite is honest about misses | 2/6 seeded degradations caught, 1 intermittently caught across stability runs, 3 **survived** — prompt-space mutants don't fool a robust SUT; context-space ones do. Run `mutate` to probe the harness + panel |
 | 169 tests, deterministic | No network, no live LLM in CI; live-model smoke tests are opt-in only |
 
 ## Commands
@@ -111,7 +117,7 @@ Numbers from this repo's own runs (judge: a mid-tier open model via OpenAI-compa
 
 | Panel | Content | Provenance |
 | --- | --- | --- |
-| [`panels/clinical-notes`](panels/clinical-notes/) | Ambient-visit → clinical note: hallucinated meds, laterality, escalation capture, completeness. 4 encounters incl. Synthea-derived cohort with seeded traps | Hand-authored + Synthea/LLM-generated, author-reviewed |
+| [`panels/clinical-notes`](panels/clinical-notes/) | Ambient-visit → clinical note: hallucinated meds, laterality, escalation capture, completeness. 4 encounters with seeded traps | 1 hand-authored + 3 Synthea-derived (cohort pipeline), author-reviewed |
 | [`panels/chartqa-grounding-med-fidelity`](panels/chartqa-grounding-med-fidelity/) | Chart-QA grounding + medication fidelity | `paneldx generate` output, reviewed |
 
 Panels contain **synthetic data only** (Synthea-derived or LLM-generated) — no PHI, ever.
@@ -130,7 +136,7 @@ panels/clinical-notes/
     ├── fhir.json                    # synthetic chart
     ├── transcript.md                # synthetic visit dialogue (seeded traps)
     ├── reference.md                 # optional gold-standard note
-    └── scenario.md                  # trap spec (for generated encounters)
+    └── scenario.md                  # trap spec (cohort-generated encounters only; ortho-0001 has none)
 ```
 
 Checks are **deterministic** (rule-based, verified against the encounter's `facts`) or
