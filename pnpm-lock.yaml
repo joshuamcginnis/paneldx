@@ -226,6 +226,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@paneldx/adapters':
+        specifier: workspace:*
+        version: link:../adapters
       '@paneldx/core':
         specifier: workspace:*
         version: link:../core

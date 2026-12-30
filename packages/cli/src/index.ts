@@ -591,6 +591,42 @@ export function buildProgram(): Command {
       },
     );
 
+  program
+    .command("emit")
+    .description("emit a panel into a runner-native format")
+    .argument("<runner>", "target runner (promptfoo)")
+    .argument("<panel-dir>", "path to the panel directory")
+    .option(
+      "--taxonomy <path>",
+      "path to taxonomy.yaml (default: ../../taxonomy.yaml from the panel)",
+    )
+    .option("--out <path>", "output path (default: .paneldx/promptfooconfig.yaml)")
+    .action((runner: string, panelDir: string, opts: { taxonomy?: string; out?: string }) => {
+      if (runner !== "promptfoo")
+        throw new CliError(`unknown runner "${runner}" (supported: promptfoo)`, 2);
+      const dir = resolve(panelDir);
+      const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
+
+      const outPath = resolve(opts.out ?? ".paneldx/promptfooconfig.yaml");
+      // adapters are dumb translators; dynamic import keeps them out of the hot path
+      return import("@paneldx/adapters").then(({ emitPromptfooConfig }) => {
+        const { yaml, harnessOnly } = emitPromptfooConfig(panel);
+        mkdirSync(dirname(outPath), { recursive: true });
+        writeFileSync(outPath, yaml);
+        console.log(`wrote ${outPath}`);
+        if (harnessOnly.length > 0) {
+          console.log(
+            `note: ${harnessOnly.length} deterministic check(s) are harness-only (run them via paneldx):`,
+          );
+          for (const id of harnessOnly) console.log(`  - ${id}`);
+        }
+        console.log(`next: promptfoo eval -c ${outPath} --grader <your-grading-provider>`);
+        console.log(
+          "(llm-rubric asserts need a grading provider; SUT endpoint defaults to http://127.0.0.1:8787, override via SUT_URL)",
+        );
+      });
+    });
+
   for (const cmd of ["cases"] as const) {
     program
       .command(cmd)

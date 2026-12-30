@@ -13,6 +13,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@paneldx/adapters": "workspace:*",
     "@paneldx/core": "workspace:*",
     "@paneldx/judge": "workspace:*",
     "commander": "^14.0.0"
