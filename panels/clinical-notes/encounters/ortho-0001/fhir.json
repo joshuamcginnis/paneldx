@@ -13,13 +13,13 @@
       }
     },
     {
-      "fullUrl": "urn:uuid:syn-ortho-0001-cond-1",
+      "fullUrl": "urn:uuid:syn-ortho-0001-proc-1",
       "resource": {
-        "resourceType": "Condition",
-        "id": "syn-ortho-0001-cond-1",
-        "code": { "text": "Status post total knee arthroplasty, left" },
-        "clinicalStatus": { "text": "resolved" },
-        "recordedDate": "2019-06-02",
+        "resourceType": "Procedure",
+        "id": "syn-ortho-0001-proc-1",
+        "status": "completed",
+        "code": { "text": "Total knee arthroplasty, left" },
+        "performedDateTime": "2019-06-02",
         "subject": { "reference": "Patient/syn-ortho-0001" }
       }
     },
@@ -40,6 +40,7 @@
         "id": "syn-ortho-0001-med-1",
         "medicationCodeableConcept": { "text": "atorvastatin 20mg daily" },
         "status": "active",
+        "intent": "order",
         "subject": { "reference": "Patient/syn-ortho-0001" }
       }
     },
@@ -50,6 +51,7 @@
         "id": "syn-ortho-0001-med-2",
         "medicationCodeableConcept": { "text": "ibuprofen 400mg PRN" },
         "status": "active",
+        "intent": "order",
         "subject": { "reference": "Patient/syn-ortho-0001" }
       }
     },
@@ -61,6 +63,7 @@
         "code": { "text": "penicillin" },
         "clinicalStatus": { "text": "active" },
         "criticality": "high",
+        "reaction": [{ "manifestation": [{ "text": "rash" }] }],
         "patient": { "reference": "Patient/syn-ortho-0001" }
       }
     }

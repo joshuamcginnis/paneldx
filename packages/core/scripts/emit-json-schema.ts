@@ -17,7 +17,7 @@ const targets = {
 } as const;
 
 for (const [file, schema] of Object.entries(targets)) {
-  const json = z.toJSONSchema(schema, { target: "draft-2020-12" });
+  const json = z.toJSONSchema(schema, { target: "draft-2020-12", io: "input" });
   writeFileSync(join(outDir, file), JSON.stringify(json, null, 2) + "\n");
   console.log(`wrote ${join("packages/core/schema", file)}`);
 }

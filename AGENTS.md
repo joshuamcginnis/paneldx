@@ -30,7 +30,7 @@ pnpm test           # vitest across packages
 pnpm format:check   # what CI runs (CI is check-only; autofix is local-only)
 ```
 
-Dev requires Node 24+ (native TS execution) and pnpm 12. CI runs Node 22/24/26.
+Dev requires Node 22.18+ (native TS execution; `.nvmrc` pins 26) and pnpm 12. CI runs Node 22/24/26.
 
 ## Conventions
 

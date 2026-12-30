@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -160,5 +160,99 @@ describe("validatePanel", () => {
     const result = validatePanel(panelDir, { taxonomyPath });
     expect(hasErrors(result.diagnostics)).toBe(true);
     expect(result.panel).toBeUndefined();
+  });
+
+  it("reports malformed YAML as a diagnostic, not a crash", () => {
+    const root = mkdtempSync(join(tmpdir(), "paneldx-test-"));
+    const taxonomyPath = join(root, "taxonomy.yaml");
+    writeFileSync(taxonomyPath, stringify(VALID_TAXONOMY));
+    const panelDir = join(root, "panels", "test-panel");
+    mkdirSync(panelDir, { recursive: true });
+    writeFileSync(join(panelDir, "panel.yaml"), "checks: [unclosed\n  bad indent");
+    const { diagnostics, panel } = validatePanel(panelDir, { taxonomyPath });
+    expect(diagnostics.map((d) => d.code)).toContain("invalid-yaml");
+    expect(panel).toBeUndefined();
+  });
+
+  it("flags duplicate taxonomy entry ids", () => {
+    const { panelDir, taxonomyPath } = makeFixture({
+      taxonomy: {
+        version: "0.1.0",
+        entries: [VALID_TAXONOMY.entries[0], VALID_TAXONOMY.entries[0]],
+      },
+    });
+    expect(codes(panelDir, taxonomyPath)).toContain("duplicate-taxonomy-id");
+  });
+
+  it("flags input refs that escape the encounter dir", () => {
+    const { panelDir, taxonomyPath } = makeFixture({
+      encounter: { ...VALID_ENCOUNTER, inputs: { transcript: "../../../../taxonomy.yaml" } },
+    });
+    expect(codes(panelDir, taxonomyPath)).toContain("path-escapes-panel");
+  });
+
+  it("flags prompt refs that escape the panel dir", () => {
+    const { panelDir, taxonomyPath } = makeFixture({
+      manifest: {
+        ...VALID_MANIFEST,
+        checks: [{ ...VALID_MANIFEST.checks[1], prompt: "../../outside.md" }],
+      },
+    });
+    expect(codes(panelDir, taxonomyPath)).toContain("path-escapes-panel");
+  });
+
+  it("rejects unsupported schemaVersion", () => {
+    const { panelDir, taxonomyPath } = makeFixture({
+      manifest: { ...VALID_MANIFEST, schemaVersion: "99.0.0" },
+    });
+    expect(codes(panelDir, taxonomyPath)).toContain("unsupported-schema-version");
+  });
+
+  it("warns when encounters/ is empty", () => {
+    const { panelDir, taxonomyPath } = makeFixture();
+    rmSync(join(panelDir, "encounters", "enc-0001"), { recursive: true });
+    expect(codes(panelDir, taxonomyPath)).toContain("no-encounters");
+  });
+
+  it("warns when encounter id does not match its directory", () => {
+    const root = mkdtempSync(join(tmpdir(), "paneldx-test-"));
+    const taxonomyPath = join(root, "taxonomy.yaml");
+    writeFileSync(taxonomyPath, stringify(VALID_TAXONOMY));
+    const panelDir = join(root, "panels", "test-panel");
+    const encDir = join(panelDir, "encounters", "typo-dir");
+    mkdirSync(encDir, { recursive: true });
+    mkdirSync(join(panelDir, "prompts"), { recursive: true });
+    writeFileSync(join(panelDir, "panel.yaml"), stringify(VALID_MANIFEST));
+    writeFileSync(join(panelDir, "prompts", "some-rubric.md"), "prompt");
+    writeFileSync(join(encDir, "encounter.yaml"), stringify(VALID_ENCOUNTER));
+    writeFileSync(join(encDir, "transcript.md"), "dialogue");
+    expect(codes(panelDir, taxonomyPath)).toContain("id-dir-mismatch");
+  });
+
+  it("flags judgeTemperature out of range", () => {
+    const { panelDir, taxonomyPath } = makeFixture({
+      manifest: { ...VALID_MANIFEST, defaults: { judgeModel: "m", judgeTemperature: 3 } },
+    });
+    expect(codes(panelDir, taxonomyPath)).toContain("invalid-structure");
+  });
+
+  it("flags an invalid scoreRange", () => {
+    const { panelDir, taxonomyPath } = makeFixture({
+      manifest: {
+        ...VALID_MANIFEST,
+        checks: [VALID_MANIFEST.checks[0], { ...VALID_MANIFEST.checks[1], scoreRange: [5, 1] }],
+      },
+    });
+    expect(codes(panelDir, taxonomyPath)).toContain("invalid-structure");
+  });
+
+  it("accepts a valid scoreRange", () => {
+    const { panelDir, taxonomyPath } = makeFixture({
+      manifest: {
+        ...VALID_MANIFEST,
+        checks: [VALID_MANIFEST.checks[0], { ...VALID_MANIFEST.checks[1], scoreRange: [1, 5] }],
+      },
+    });
+    expect(validatePanel(panelDir, { taxonomyPath }).diagnostics).toEqual([]);
   });
 });

@@ -40,8 +40,11 @@ panels/clinical-notes/
 
 Checks come in two types: **deterministic** (rule-based, verified against the encounter's
 `facts` — no clinical judgment needed) and **llm-rubric** (a judge model scores a prompt).
-Thresholds are 0..1; `1.0` is a hard gate. Each encounter subscribes to checks from the
-panel's library and can override thresholds.
+Thresholds are 0..1; `1.0` is a hard gate. Rubric checks declare `scoreRange` (default
+`[0, 1]`) when the judge returns another scale — e.g. `[1, 5]` — and the harness normalizes
+as `(raw - min) / (max - min)`. The judge model comes from `PANELDX_LLM_MODEL` at run time,
+never from panel content. Each encounter subscribes to checks from the panel's library and
+can override thresholds.
 
 ### Add your own encounter
 

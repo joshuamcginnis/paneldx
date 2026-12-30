@@ -8,6 +8,9 @@ import { z } from "zod";
 
 export const SemverSchema = z.string().regex(/^\d+\.\d+\.\d+$/, "expected semver, e.g. 0.1.0");
 
+/** Schema versions this build of the harness can execute; panels declare `schemaVersion`. */
+export const SUPPORTED_SCHEMA_VERSIONS = ["0.1.0"] as const;
+
 const ThresholdSchema = z.number().min(0).max(1);
 const IdSchema = z.string().regex(/^[a-z0-9-]+$/, "lowercase kebab-case");
 
@@ -38,7 +41,7 @@ const CheckBase = {
   id: IdSchema,
   description: z.string().min(1),
   /** taxonomy entry id from /taxonomy.yaml */
-  taxonomy: z.string().min(1),
+  taxonomy: IdSchema,
   defaultThreshold: ThresholdSchema,
 };
 
@@ -53,6 +56,14 @@ export const RubricCheckSchema = z.strictObject({
   type: z.literal("llm-rubric"),
   /** judge prompt file, relative to the panel dir */
   prompt: z.string().min(1),
+  /**
+   * Raw score range the judge returns (default [0, 1]). The harness normalizes
+   * to the 0..1 threshold domain as (raw - min) / (max - min).
+   */
+  scoreRange: z
+    .tuple([z.number(), z.number()])
+    .refine(([min, max]) => min < max, { message: "scoreRange min must be < max" })
+    .optional(),
 });
 
 export const CheckSchema = z.discriminatedUnion("type", [
@@ -95,7 +106,7 @@ export const FactsSchema = z
   .default({});
 
 export const EncounterCheckSchema = z.strictObject({
-  id: z.string().min(1),
+  id: IdSchema,
   /** per-encounter override; falls back to the check's defaultThreshold */
   threshold: ThresholdSchema.optional(),
 });

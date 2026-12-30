@@ -6,7 +6,8 @@ version: "0.1.0"
 task: clinical-note-generation
 
 defaults:
-  judgeModel: gpt-oss-120b # model NAME only; endpoint + key come from env, never from panel content
+  # judge model comes from PANELDX_LLM_MODEL at run time — never hardcoded in content
+  # (provider-neutrality hard rule, AGENTS.md)
   judgeTemperature: 0
 
 checks:
@@ -37,3 +38,4 @@ checks:
     taxonomy: omission
     description: Note covers the encounter's clinically relevant content.
     defaultThreshold: 0.8
+    scoreRange: [1, 5] # judge returns 1–5; harness normalizes to 0..1 as (raw - min) / (max - min)

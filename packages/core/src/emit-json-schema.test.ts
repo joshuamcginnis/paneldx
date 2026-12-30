@@ -19,7 +19,7 @@ describe("emitted JSON Schemas", () => {
   for (const [file, schema] of Object.entries(targets)) {
     it(`${file} is up to date (run: pnpm emit:schema)`, () => {
       const committed = JSON.parse(readFileSync(join(SCHEMA_DIR, file), "utf8"));
-      const emitted = z.toJSONSchema(schema, { target: "draft-2020-12" });
+      const emitted = z.toJSONSchema(schema, { target: "draft-2020-12", io: "input" });
       expect(emitted).toEqual(committed);
     });
   }

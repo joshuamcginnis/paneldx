@@ -11,7 +11,7 @@
     "test": "pnpm -r run test",
     "check": "pnpm lint:fix && pnpm format && pnpm typecheck",
     "emit:schema": "node packages/core/scripts/emit-json-schema.ts",
-    "validate:panels": "node packages/cli/src/index.ts validate panels/clinical-notes",
+    "validate:panels": "node packages/cli/src/index.ts validate panels/*",
     "paneldx": "node packages/cli/src/index.ts"
   },
   "devDependencies": {

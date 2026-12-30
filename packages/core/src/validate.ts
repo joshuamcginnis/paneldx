@@ -1,13 +1,14 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 
-import { parse } from "yaml";
+import { parse, YAMLParseError } from "yaml";
 import { z } from "zod";
 
 import { err, warn, type Diagnostic } from "./diagnostics.ts";
 import {
   EncounterSchema,
   PanelManifestSchema,
+  SUPPORTED_SCHEMA_VERSIONS,
   TaxonomySchema,
   type DeterministicKind,
   type Encounter,
@@ -31,15 +32,36 @@ const KIND_REQUIRES_FACTS: Record<DeterministicKind, (keyof Encounter["facts"])[
   "laterality-consistency": ["laterality"],
 };
 
-function structural(
-  file: string,
-  code: string,
-  result: z.ZodSafeParseResult<unknown>,
-): Diagnostic[] {
+function readYaml(file: string, diagnostics: Diagnostic[]): unknown {
+  try {
+    return parse(readFileSync(file, "utf8"));
+  } catch (e) {
+    const line =
+      e instanceof YAMLParseError && e.linePos?.[0] ? ` at line ${e.linePos[0].line}` : "";
+    const message = e instanceof Error ? e.message.split("\n")[0] : String(e);
+    diagnostics.push(
+      err({ file, code: "invalid-yaml", message: `YAML parse error${line}: ${message}` }),
+    );
+    return undefined;
+  }
+}
+
+function structural(file: string, result: z.ZodSafeParseResult<unknown>): Diagnostic[] {
   if (result.success) return [];
   return result.error.issues.map((i) =>
-    err({ file, code, message: `${i.path.join(".") || "(root)"}: ${i.message}` }),
+    err({
+      file,
+      code: "invalid-structure",
+      message: `${i.path.join(".") || "(root)"}: ${i.message}`,
+    }),
   );
+}
+
+/** Panels are self-contained: refs must not escape their base dir. */
+function escapes(baseDir: string, rel: string): boolean {
+  const base = resolve(baseDir);
+  const resolved = resolve(base, rel);
+  return resolved !== base && !resolved.startsWith(base + sep);
 }
 
 export function validatePanel(
@@ -56,9 +78,25 @@ export function validatePanel(
       err({ file: opts.taxonomyPath, code: "missing-file", message: "taxonomy.yaml not found" }),
     );
   } else {
-    const parsed = TaxonomySchema.safeParse(parse(readFileSync(opts.taxonomyPath, "utf8")));
-    diagnostics.push(...structural(opts.taxonomyPath, "invalid-structure", parsed));
-    if (parsed.success) taxonomyIds = new Set(parsed.data.entries.map((e) => e.id));
+    const raw = readYaml(opts.taxonomyPath, diagnostics);
+    const parsed = TaxonomySchema.safeParse(raw);
+    diagnostics.push(...structural(opts.taxonomyPath, parsed));
+    if (parsed.success) {
+      const seen = new Set<string>();
+      for (const entry of parsed.data.entries) {
+        if (seen.has(entry.id)) {
+          diagnostics.push(
+            err({
+              file: opts.taxonomyPath,
+              code: "duplicate-taxonomy-id",
+              message: `taxonomy entry "${entry.id}" defined twice`,
+            }),
+          );
+        }
+        seen.add(entry.id);
+      }
+      taxonomyIds = seen;
+    }
   }
 
   /* ---- manifest ---- */
@@ -68,10 +106,24 @@ export function validatePanel(
       err({ file: manifestPath, code: "missing-file", message: "panel.yaml not found" }),
     );
   } else {
-    const parsed = PanelManifestSchema.safeParse(parse(readFileSync(manifestPath, "utf8")));
-    diagnostics.push(...structural(manifestPath, "invalid-structure", parsed));
+    const raw = readYaml(manifestPath, diagnostics);
+    const parsed = PanelManifestSchema.safeParse(raw);
+    diagnostics.push(...structural(manifestPath, parsed));
     if (parsed.success) {
       manifest = parsed.data;
+      if (
+        !SUPPORTED_SCHEMA_VERSIONS.includes(
+          manifest.schemaVersion as (typeof SUPPORTED_SCHEMA_VERSIONS)[number],
+        )
+      ) {
+        diagnostics.push(
+          err({
+            file: manifestPath,
+            code: "unsupported-schema-version",
+            message: `schemaVersion "${manifest.schemaVersion}" is not supported (supported: ${SUPPORTED_SCHEMA_VERSIONS.join(", ")})`,
+          }),
+        );
+      }
       const seen = new Set<string>();
       for (const check of manifest.checks) {
         if (seen.has(check.id)) {
@@ -93,14 +145,24 @@ export function validatePanel(
             }),
           );
         }
-        if (check.type === "llm-rubric" && !existsSync(join(panelDir, check.prompt))) {
-          diagnostics.push(
-            err({
-              file: manifestPath,
-              code: "missing-prompt-file",
-              message: `check "${check.id}" prompt not found: ${check.prompt}`,
-            }),
-          );
+        if (check.type === "llm-rubric") {
+          if (escapes(panelDir, check.prompt)) {
+            diagnostics.push(
+              err({
+                file: manifestPath,
+                code: "path-escapes-panel",
+                message: `check "${check.id}" prompt escapes the panel: ${check.prompt}`,
+              }),
+            );
+          } else if (!existsSync(join(panelDir, check.prompt))) {
+            diagnostics.push(
+              err({
+                file: manifestPath,
+                code: "missing-prompt-file",
+                message: `check "${check.id}" prompt not found: ${check.prompt}`,
+              }),
+            );
+          }
         }
       }
     }
@@ -115,9 +177,20 @@ export function validatePanel(
       warn({ file: panelDir, code: "no-encounters", message: "no encounters/ directory" }),
     );
   } else {
+    const dirents = readdirSync(encountersDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (dirents.length === 0) {
+      diagnostics.push(
+        warn({
+          file: encountersDir,
+          code: "no-encounters",
+          message: "encounters/ is empty — this panel gates nothing",
+        }),
+      );
+    }
     const seenIds = new Set<string>();
-    for (const entry of readdirSync(encountersDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
+    for (const entry of dirents) {
       const encDir = join(encountersDir, entry.name);
       const encPath = join(encDir, "encounter.yaml");
       if (!existsSync(encPath)) {
@@ -126,8 +199,9 @@ export function validatePanel(
         );
         continue;
       }
-      const parsed = EncounterSchema.safeParse(parse(readFileSync(encPath, "utf8")));
-      diagnostics.push(...structural(encPath, "invalid-structure", parsed));
+      const raw = readYaml(encPath, diagnostics);
+      const parsed = EncounterSchema.safeParse(raw);
+      diagnostics.push(...structural(encPath, parsed));
       if (!parsed.success) continue;
       const enc = parsed.data;
       if (seenIds.has(enc.id)) {
@@ -140,8 +214,26 @@ export function validatePanel(
         );
       }
       seenIds.add(enc.id);
+      if (enc.id !== entry.name) {
+        diagnostics.push(
+          warn({
+            file: encPath,
+            code: "id-dir-mismatch",
+            message: `encounter id "${enc.id}" does not match its directory "${entry.name}"`,
+          }),
+        );
+      }
       for (const [key, rel] of Object.entries(enc.inputs)) {
-        if (rel && !existsSync(join(encDir, rel))) {
+        if (!rel) continue;
+        if (escapes(encDir, rel)) {
+          diagnostics.push(
+            err({
+              file: encPath,
+              code: "path-escapes-panel",
+              message: `inputs.${key} escapes the encounter dir: ${rel}`,
+            }),
+          );
+        } else if (!existsSync(join(encDir, rel))) {
           diagnostics.push(
             err({
               file: encPath,

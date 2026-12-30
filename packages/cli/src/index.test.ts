@@ -1,0 +1,117 @@
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stringify } from "yaml";
+
+import { buildProgram, CliError } from "./index.ts";
+
+const TAXONOMY = {
+  version: "0.1.0",
+  entries: [{ id: "hallucination", name: "H", definition: "d", example: "e" }],
+};
+
+const MANIFEST = {
+  id: "test-panel",
+  name: "Test Panel",
+  description: "d",
+  schemaVersion: "0.1.0",
+  version: "0.1.0",
+  task: "test-task",
+  checks: [
+    {
+      id: "no-hallucinated-meds",
+      type: "deterministic",
+      kind: "medication-not-in-chart",
+      taxonomy: "hallucination",
+      description: "d",
+      defaultThreshold: 1.0,
+    },
+  ],
+};
+
+const ENCOUNTER = {
+  id: "enc-0001",
+  summary: "s",
+  labels: { specialty: "orthopedics" },
+  inputs: { transcript: "./transcript.md" },
+  facts: { medicationsInChart: ["ibuprofen"] },
+  checks: [{ id: "no-hallucinated-meds" }],
+  origin: "hand-authored",
+  reviewStatus: "author-reviewed",
+};
+
+function makePanel(): { panelDir: string } {
+  const root = mkdtempSync(join(tmpdir(), "paneldx-cli-test-"));
+  writeFileSync(join(root, "taxonomy.yaml"), stringify(TAXONOMY));
+  const panelDir = join(root, "panels", "test-panel");
+  const encDir = join(panelDir, "encounters", "enc-0001");
+  mkdirSync(encDir, { recursive: true });
+  writeFileSync(join(panelDir, "panel.yaml"), stringify(MANIFEST));
+  writeFileSync(join(encDir, "encounter.yaml"), stringify(ENCOUNTER));
+  writeFileSync(join(encDir, "transcript.md"), "dialogue");
+  return { panelDir };
+}
+
+let logs: string[];
+let errs: string[];
+
+beforeEach(() => {
+  logs = [];
+  errs = [];
+  vi.spyOn(console, "log").mockImplementation((m?: unknown) => logs.push(String(m)));
+  vi.spyOn(console, "error").mockImplementation((m?: unknown) => errs.push(String(m)));
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("paneldx validate", () => {
+  it("exits clean on a valid panel", async () => {
+    const { panelDir } = makePanel();
+    await buildProgram().parseAsync(["node", "paneldx", "validate", panelDir]);
+    expect(logs.join("\n")).toContain(`valid: ${panelDir}`);
+  });
+
+  it("throws CliError on an invalid panel", async () => {
+    const missing = join(tmpdir(), "paneldx-does-not-exist");
+    await expect(
+      buildProgram().parseAsync(["node", "paneldx", "validate", missing]),
+    ).rejects.toThrow(CliError);
+  });
+
+  it("--json prints machine-readable diagnostics", async () => {
+    const missing = join(tmpdir(), "paneldx-does-not-exist");
+    await expect(
+      buildProgram().parseAsync(["node", "paneldx", "validate", missing, "--json"]),
+    ).rejects.toThrow(CliError);
+    const parsed = JSON.parse(logs.join(""));
+    expect(parsed.valid).toBe(false);
+    expect(parsed.diagnostics.length).toBeGreaterThan(0);
+  });
+});
+
+describe("paneldx run", () => {
+  it("refuses live runs with exit code 2", async () => {
+    const { panelDir } = makePanel();
+    await expect(
+      buildProgram().parseAsync(["node", "paneldx", "run", panelDir]),
+    ).rejects.toMatchObject({ code: 2 });
+  });
+
+  it("--dry-run prints the execution plan", async () => {
+    const { panelDir } = makePanel();
+    await buildProgram().parseAsync(["node", "paneldx", "run", panelDir, "--dry-run"]);
+    const out = logs.join("\n");
+    expect(out).toContain("panel test-panel v0.1.0");
+    expect(out).toContain("executions: 1 (1 deterministic, 0 llm-rubric)");
+  });
+});
+
+describe("not-implemented commands", () => {
+  it.each(["generate", "cases", "gate"])("%s exits with code 2", async (cmd) => {
+    await expect(buildProgram().parseAsync(["node", "paneldx", cmd])).rejects.toMatchObject({
+      code: 2,
+    });
+  });
+});

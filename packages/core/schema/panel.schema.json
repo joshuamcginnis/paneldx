@@ -59,7 +59,7 @@
               },
               "taxonomy": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "^[a-z0-9-]+$"
               },
               "defaultThreshold": {
                 "type": "number",
@@ -91,7 +91,7 @@
               },
               "taxonomy": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "^[a-z0-9-]+$"
               },
               "defaultThreshold": {
                 "type": "number",
@@ -105,6 +105,20 @@
               "prompt": {
                 "type": "string",
                 "minLength": 1
+              },
+              "scoreRange": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
               }
             },
             "required": ["id", "description", "taxonomy", "defaultThreshold", "type", "prompt"],
