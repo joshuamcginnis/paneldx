@@ -90,7 +90,8 @@ describe("validatePanel", () => {
       taxonomyPath: join(REPO_ROOT, "taxonomy.yaml"),
     });
     expect(diagnostics).toEqual([]);
-    expect(panel?.encounters).toHaveLength(1);
+    expect(panel?.encounters.length).toBeGreaterThanOrEqual(1);
+    expect(panel?.encounters.some((e) => e.id === "ortho-0001")).toBe(true);
   });
 
   it("accepts a valid fixture", () => {

@@ -168,22 +168,22 @@ describe("materializeDraft", () => {
   });
 });
 
+function scriptedClient(responses: string[]): LlmClient & { calls: string[][] } {
+  const calls: string[][] = [];
+  let i = 0;
+  const client: LlmClient & { calls: string[][] } = {
+    calls,
+    async complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>> {
+      calls.push(req.messages.map((m) => m.content));
+      const text = responses[Math.min(i++, responses.length - 1)]!;
+      return { value: text as T, raw: text, usage: null, model: req.model, costUsd: 0.000001 };
+    },
+  };
+  return client;
+}
+
 describe("completeJson", () => {
   const SHAPE = z.object({ id: z.string(), n: z.number() });
-
-  function scriptedClient(responses: string[]): LlmClient & { calls: string[][] } {
-    const calls: string[][] = [];
-    let i = 0;
-    const client: LlmClient & { calls: string[][] } = {
-      calls,
-      async complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>> {
-        calls.push(req.messages.map((m) => m.content));
-        const text = responses[Math.min(i++, responses.length - 1)]!;
-        return { value: text as T, raw: text, usage: null, model: req.model, costUsd: 0.000001 };
-      },
-    };
-    return client;
-  }
 
   it("extracts JSON wrapped in commentary", async () => {
     const client = scriptedClient(['Sure! Here is the JSON:\n{"id":"x","n":1}\nHope that helps.']);

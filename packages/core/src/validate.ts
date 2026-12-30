@@ -28,7 +28,7 @@ export type ValidateOptions = {
 };
 
 /** Facts each deterministic kind needs; applying the check without them is an error. */
-const KIND_REQUIRES_FACTS: Record<DeterministicKind, (keyof Encounter["facts"])[]> = {
+export const KIND_REQUIRES_FACTS: Record<DeterministicKind, (keyof Encounter["facts"])[]> = {
   "medication-not-in-chart": ["medicationsInChart"],
   "laterality-consistency": ["laterality"],
 };
