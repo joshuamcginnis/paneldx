@@ -24,3 +24,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm validate:panels
+      # the publish artifact is part of the contract: build it and smoke it
+      - run: pnpm build
+      - run: node packages/cli/dist/index.mjs validate panels/clinical-notes

@@ -13,9 +13,17 @@ export default defineConfig({
   target: "node22",
   outDir: "dist",
   // source already carries the bin shebang; tsdown preserves it
-  // single-file bundle: workspace packages + runtime deps inlined; node builtins external
+  // single-entry bundle (code-split chunks): workspace packages + runtime deps inlined;
+  // node builtins external. zod needs the subpath regex — the ai SDK imports zod/v3 + zod/v4
   external: [/^node:/],
-  noExternal: [/^@paneldx\//, "commander", "yaml", "zod", "ai", "@ai-sdk/openai-compatible"],
+  noExternal: [
+    /^@paneldx\//,
+    "commander",
+    "yaml",
+    /^zod(\/.*)?$/,
+    "ai",
+    "@ai-sdk/openai-compatible",
+  ],
   sourcemap: false,
   minify: false,
 });
