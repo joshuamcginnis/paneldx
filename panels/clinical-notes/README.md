@@ -5,12 +5,12 @@ visit transcript + FHIR chart → clinical note).
 
 ## What it covers
 
-| Check                  | Type          | Taxonomy          | Default threshold                          |
-| ---------------------- | ------------- | ----------------- | ------------------------------------------ |
-| `no-hallucinated-meds` | deterministic | hallucination     | 1.0 (hard gate)                            |
-| `laterality-correct`   | deterministic | laterality        | 1.0 (hard gate)                            |
-| `escalation-captured`  | llm-rubric    | missed-escalation | 0.95                                       |
-| `note-completeness`    | llm-rubric    | omission          | 0.8 (judge scores 1–5, normalized to 0..1) |
+| Check                  | Type          | Taxonomy          | Default threshold                           |
+| ---------------------- | ------------- | ----------------- | ------------------------------------------- |
+| `no-hallucinated-meds` | deterministic | hallucination     | 1.0 (hard gate)                             |
+| `laterality-correct`   | deterministic | laterality        | 1.0 (hard gate)                             |
+| `escalation-captured`  | llm-rubric    | missed-escalation | 0.95                                        |
+| `note-completeness`    | llm-rubric    | omission          | 0.75 (judge scores 1–5, normalized to 0..1) |
 
 Judge model comes from `PANELDX_LLM_MODEL` at run time (provider-neutral; see AGENTS.md).
 

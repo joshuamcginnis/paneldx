@@ -2,22 +2,32 @@
 
 # paneldx
 
-> Brand assets live in [`assets/brand/`](assets/brand/) — `banner.svg` (header above) and
-> `social-card.svg` + rendered `social-card.png` (upload the PNG under repo **Settings →
-> Social preview**; GitHub accepts PNG/JPG/GIF only).
+[![ci](https://github.com/joshuamcginnis/paneldx/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joshuamcginnis/paneldx/actions/workflows/ci.yml)
+[![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![node >=22.18](https://img.shields.io/badge/node-%3E%3D22.18-339933)](https://nodejs.org)
+[![pnpm 12](https://img.shields.io/badge/pnpm-12-F69220)](https://pnpm.io)
 
-![Demo: a degraded SUT output fails the CI gate with a slice-level diff and measured cost](assets/demo/paneldx-demo.gif)
+**Versioned clinical eval panels + a thin harness.** Synthetic, PHI-free patient encounters;
+clinician-style rubrics; a named failure taxonomy — plugged into the eval runner and
+observability stack you already have, with a pass/fail gate on every PR.
 
-**Run the panel before you ship.**
+![Demo: a degraded SUT output fails the gate with a slice-level diff and measured cost](assets/demo/paneldx-demo.gif)
 
-paneldx is versioned clinical eval panels + a thin harness: synthetic PHI-free patient
-encounters, clinician-style rubrics, and a named failure taxonomy — plugged into the eval
-runner and observability stack you already run, with a pass/fail gate on every PR.
+## Why
 
-Status: pre-1.0. Live runs, gate, calibration, mutation suite, and the GitHub
-Action all work (see the demo above); the first panel is `panels/clinical-notes`.
+Clinical LLM features regress silently: a prompt tweak, a model swap, a context-window change —
+and the note that used to capture the allergy no longer does. Unit tests don't cover clinical
+judgment; generic eval frameworks don't carry clinical fixtures. paneldx is the middle layer:
 
-## Getting started
+- **Panels are content, not code** — versioned synthetic encounters (FHIR chart + transcript +
+  facts) with expectations, so a regression suite diffs and reviews like any other artifact.
+- **Two check types** — deterministic rules (med-not-in-chart, laterality) that need no judge,
+  and LLM rubrics scored against per-encounter ground truth, with thresholds calibrated against
+  a gold set.
+- **Bring your own everything** — judge model via OpenAI-compatible env config, runner via
+  emitters (promptfoo today), CI via one `gate` command. paneldx never locks you to a vendor.
+
+## Quickstart
 
 Prerequisites: Node 22.18+ and pnpm 12.
 
@@ -25,59 +35,151 @@ Prerequisites: Node 22.18+ and pnpm 12.
 git clone git@github.com:joshuamcginnis/paneldx.git && cd paneldx
 pnpm install
 
-# validate the example panel (schema + cross-references)
-pnpm validate:panels
-
-# see the execution plan for a run (no LLM calls)
-pnpm paneldx run panels/clinical-notes --dry-run
+pnpm validate:panels                              # schema + cross-reference checks
+pnpm paneldx run panels/clinical-notes --dry-run  # execution plan, no LLM calls
 ```
 
-### Anatomy of a panel
+A live run needs a judge endpoint (any OpenAI-compatible API) and a system under test —
+`examples/demo-sut` is a reference one (mock mode serves a canned note, free; `--mode live`
+drafts notes via your `PANELDX_LLM_*` endpoint):
+
+```bash
+cp .env.example .env   # PANELDX_LLM_API_KEY / BASE_URL / MODEL — any provider you choose
+
+node examples/demo-sut/src/index.ts &        # http://127.0.0.1:8787 (kill %1 when done)
+pnpm paneldx run panels/clinical-notes --sut http://127.0.0.1:8787
+
+# bless the first run as the baseline, then gate any later run against it
+cp .paneldx/results.jsonl .paneldx/baseline.jsonl
+pnpm paneldx gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl
+```
+
+Gate output looks like (a degraded SUT — `--degrade medication` — real output trimmed):
 
 ```
-taxonomy.yaml                       # repo-wide failure vocabulary
+REGRESSIONS (pass → fail):
+  ✗ ortho-0001/no-hallucinated-meds [specialty=orthopedics, …]  1.00→0.00  medication(s) not in chart: lisinopril
+  ✗ ortho-0001/laterality-correct  [specialty=orthopedics, …]  1.00→0.00  presenting side "left" != expected "right"…
+  ✗ ortho-0001/escalation-captured [specialty=orthopedics, …]  1.00→0.00  trigger dismissed with 'no action needed'…
+  ✗ ortho-0001/note-completeness   [specialty=orthopedics, …]  1.00→0.25  laterality swapped, allergy omitted…
+by slice:
+  specialty=orthopedics: 4/4 regressed ✗
+judge cost: $0.000707 (baseline $0.000709, Δ $-0.000001)
+GATE: FAIL
+```
+
+## How it fits together
+
+```
+panels/                    versioned inputs + expectations (never run outputs)
+   │  validate             schema + cross-references, CI-friendly
+   ▼
+run ─────────► your SUT (HTTP)          calibrate ──► gold set (author-reviewed)
+   │  judge: deterministic + llm-rubric      │  precision/recall per check
+   ▼                                         ▼
+results.jsonl ◄────────────── thresholds tuned on evidence, not vibes
+   │
+   ▼
+gate ──► diff vs baseline ──► exit 1 on regression (run it in YOUR workflow)
+   │
+   ▼
+emit ──► runner-native configs (promptfoo today) · mutate ──► is the gate catching
+                                                              degradations at all?
+```
+
+## Measured, not marketed
+
+Numbers from this repo's own runs (judge: a mid-tier open model via OpenAI-compatible API):
+
+| Claim                                               | Evidence                                                                                                                                                                                                       |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full panel run costs ≈ **$0.001**                   | 4 encounters × 4 checks (2 deterministic, 2 LLM-rubric); measured $0.0007 judge cost — see `.paneldx/results.jsonl` after any `run`                                                                            |
+| Judge calibration: **precision 1.00 / recall 1.00** | `panels/clinical-notes/gold/` — n=2 per check; small, growing, honestly labeled                                                                                                                                |
+| Calibration catches miscalibration                  | Dogfood run flagged note-completeness 0.80 threshold on a [1,5] rubric → corrected to 0.75                                                                                                                     |
+| Mutation suite is honest about misses               | 2/6 seeded degradations caught, 1 intermittently caught across stability runs, 3 **survived** — prompt-space mutants don't fool a robust SUT; context-space ones do. Run `mutate` to probe the harness + panel |
+| 169 tests, deterministic                            | No network, no live LLM in CI; live-model smoke tests are opt-in only                                                                                                                                          |
+
+## Commands
+
+| Command     | What it does                                                              |
+| ----------- | ------------------------------------------------------------------------- |
+| `validate`  | Schema + cross-reference validation for one or more panels                |
+| `run`       | Execute a panel against a system under test (`--dry-run` for the plan)    |
+| `calibrate` | Judge self-calibration against the panel's gold set (live calls)          |
+| `gate`      | Diff a candidate run against a baseline; exit 1 on regressions            |
+| `mutate`    | Seeded degradations + stability runs: is the gate actually catching them? |
+| `generate`  | LLM-assisted panel scaffolding from a use-case description                |
+| `modify`    | Natural-language edits to an existing panel (same guardrails as generate) |
+| `cohort`    | Synthea pipeline: generate a synthetic cohort → select → build encounters |
+| `emit`      | Export a panel to runner-native formats (promptfoo today)                 |
+
+## Panels
+
+| Panel                                                                             | Content                                                                                                                        | Provenance                                                             |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| [`panels/clinical-notes`](panels/clinical-notes/)                                 | Ambient-visit → clinical note: hallucinated meds, laterality, escalation capture, completeness. 4 encounters with seeded traps | 1 hand-authored + 3 Synthea-derived (cohort pipeline), author-reviewed |
+| [`panels/chartqa-grounding-med-fidelity`](panels/chartqa-grounding-med-fidelity/) | Chart-QA grounding + medication fidelity                                                                                       | `paneldx generate` output, reviewed                                    |
+
+Panels contain **synthetic data only** (Synthea-derived or LLM-generated) — no PHI, ever.
+Gold sets are author-reviewed with LLM assistance; no clinician review is claimed.
+
+## Anatomy of a panel
+
+```
+taxonomy.yaml                        # repo-wide failure vocabulary (9 entries)
 panels/clinical-notes/
-├── panel.yaml                      # identity, task, judge defaults, check library
-├── prompts/                        # judge prompts, one file per rubric check
-└── encounters/ortho-0001/          # one synthetic patient encounter
-    ├── encounter.yaml              # labels, inputs, facts, checks + thresholds
-    ├── fhir.json                   # synthetic chart
-    ├── transcript.md               # synthetic visit dialogue (with seeded traps)
-    └── reference.md                # optional gold-standard note
+├── panel.yaml                       # identity, task, judge defaults, check library
+├── prompts/                         # judge prompts, one file per rubric check
+├── gold/                            # calibration set: known-good/known-bad samples
+└── encounters/ortho-0001/
+    ├── encounter.yaml               # labels, inputs, facts, checks + thresholds
+    ├── fhir.json                    # synthetic chart
+    ├── transcript.md                # synthetic visit dialogue (seeded traps)
+    ├── reference.md                 # optional gold-standard note
+    └── scenario.md                  # trap spec (cohort-generated encounters only; ortho-0001 has none)
 ```
 
-Checks come in two types: **deterministic** (rule-based, verified against the encounter's
-`facts` — no clinical judgment needed) and **llm-rubric** (a judge model scores a prompt).
-Thresholds are 0..1; `1.0` is a hard gate. Rubric checks declare `scoreRange` (default
-`[0, 1]`) when the judge returns another scale — e.g. `[1, 5]` — and the harness normalizes
-as `(raw - min) / (max - min)`. The judge model comes from `PANELDX_LLM_MODEL` at run time,
-never from panel content. Each encounter subscribes to checks from the panel's library and
-can override thresholds.
+Checks are **deterministic** (rule-based, verified against the encounter's `facts`) or
+**llm-rubric** (a judge model scores a prompt). Thresholds are 0..1; `1.0` is a hard gate.
+Rubric checks declare `scoreRange` (default `[0, 1]`) when the judge returns another scale —
+e.g. `[1, 5]` — and the harness normalizes as `(raw - min) / (max - min)`. The judge model
+comes from `PANELDX_LLM_MODEL` at run time, never from panel content.
 
-### Add your own encounter
+## Status
 
-1. `mkdir panels/clinical-notes/encounters/<your-id>`
-2. Add `encounter.yaml` (copy `ortho-0001`'s as a starting point) plus your transcript/chart files
-3. Fill in `facts` for any deterministic checks you apply — `pnpm validate:panels` will tell you what's missing
-4. Run `pnpm validate:panels` — it catches unknown checks, missing files, and bad thresholds
+Pre-1.0. Everything in the demo works: validate, run, gate, calibrate, mutate, generate,
+modify, cohort, emit. `schemaVersion` and panel versions stay at `0.1.0` until the first
+public release; expect drift. Known limits: one emitter (promptfoo), tiny gold sets, and the
+`cases` command is a stub.
 
 ## Layout
 
 - `taxonomy.yaml` — repo-wide failure taxonomy
-- `packages/core` — panel schema (zod → JSON Schema), validation
-- `packages/cli` — `paneldx` CLI (`validate`, `run`, `generate`, `cases`, `gate`)
+- `packages/core` — panel schema (zod → JSON Schema), validation, results format
+- `packages/judge` — LLM client port, rubric/deterministic checks, generate/modify, cohort
+- `packages/cli` — the `paneldx` CLI
+- `packages/adapters` — runner emitters (dumb translators; no logic)
 - `panels/` — versioned eval panels (content; semvered independently)
-- `examples/demo-sut` — reference system-under-test for local + mutation testing
-- `apps/` — dashboard (deferred milestone)
+- `examples/demo-sut` — reference system-under-test
 
 ## Dev
 
-Requires Node 24+ (dev; native TS execution) and pnpm 12.
+Requires Node 22.18+ (native TS execution) and pnpm 12.
 
 ```bash
 pnpm install
-pnpm check   # autofix + format + typecheck (run before pushing)
+pnpm check   # lint:fix + format + typecheck — run before pushing
 pnpm test
 ```
 
-CI runs checks only (`lint`, `format:check`, `typecheck`, `test`) — autofix locally, verify in CI.
+CI runs checks only (`lint`, `format:check`, `typecheck`, `test`, `validate:panels`) — no live
+LLM calls in CI, by policy. Autofix locally, verify in CI.
+
+## Security
+
+Synthetic data only — if real patient data ever appears here, it's a security incident.
+See [SECURITY.md](SECURITY.md). LLM keys live only in your local, gitignored `.env`.
+
+## License
+
+[Apache-2.0](LICENSE)
