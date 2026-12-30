@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { createAiSdkClient } from "./ai-sdk-client.ts";
+import { LlmError } from "./types.ts";
 
 const BASE_URL = "https://llm.example.test/v1";
 const API_KEY = "test-key";
@@ -105,17 +106,86 @@ describe("createAiSdkClient", () => {
     expect(noCost.costUsd).toBeNull();
   });
 
-  it("retries a 500 then succeeds", async () => {
+  it("retries a 500 then succeeds (fake timers — no real backoff)", async () => {
+    vi.useFakeTimers();
     fetchMock
       .mockImplementationOnce(() => Promise.resolve(new Response("server error", { status: 500 })))
       .mockImplementationOnce(() => Promise.resolve(openAiResponse("recovered")));
     const client = createAiSdkClient({ apiKey: API_KEY, baseURL: BASE_URL });
 
+    const pending = client.complete({ model: "m", messages: [{ role: "user", content: "x" }] });
+    await vi.advanceTimersByTimeAsync(10_000);
+    const result = await pending;
+    expect(result.value).toBe("recovered");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("does not retry a 401 and maps it to LlmError kind=auth", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(new Response("bad key", { status: 401 })));
+    const client = createAiSdkClient({ apiKey: API_KEY, baseURL: BASE_URL });
+
+    await expect(
+      client.complete({ model: "m", messages: [{ role: "user", content: "x" }] }),
+    ).rejects.toMatchObject({
+      name: "LlmError",
+      kind: "auth",
+      retryable: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps schema-validation failures to LlmError", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(openAiResponse('{"score":"not-a-number"}')));
+    const client = createAiSdkClient({ apiKey: API_KEY, baseURL: BASE_URL });
+
+    await expect(
+      client.complete({
+        model: "m",
+        messages: [{ role: "user", content: "grade" }],
+        schema: z.object({ score: z.number() }),
+      }),
+    ).rejects.toBeInstanceOf(LlmError);
+  });
+
+  it("usage is null (not $0.00) when the provider omits token counts", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            id: "chatcmpl-1",
+            object: "chat.completion",
+            created: 0,
+            model: "m",
+            choices: [
+              { index: 0, message: { role: "assistant", content: "hi" }, finish_reason: "stop" },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    );
+    const client = createAiSdkClient({
+      apiKey: API_KEY,
+      baseURL: BASE_URL,
+      prices: { inputPerM: 1, outputPerM: 1 },
+    });
+
     const result = await client.complete({
       model: "m",
       messages: [{ role: "user", content: "x" }],
     });
-    expect(result.value).toBe("recovered");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.usage).toBeNull();
+    expect(result.costUsd).toBeNull();
+  });
+
+  it("passes temperature through to the request body", async () => {
+    const client = createAiSdkClient({ apiKey: API_KEY, baseURL: BASE_URL });
+    await client.complete({
+      model: "m",
+      messages: [{ role: "user", content: "x" }],
+      temperature: 0,
+    });
+    expect(lastRequestBody(fetchMock).temperature).toBe(0);
   });
 });
