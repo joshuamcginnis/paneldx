@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "check"
+    },
+    "panelId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "panelVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "encounterId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "checkId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "checkType": {
+      "type": "string",
+      "enum": ["deterministic", "llm-rubric"]
+    },
+    "taxonomy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "pass": {
+      "type": "boolean"
+    },
+    "detail": {
+      "type": "string"
+    },
+    "labels": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "rawScore": {
+      "type": "number"
+    },
+    "judgeModel": {
+      "type": "string"
+    },
+    "usage": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "inputTokens": {
+              "type": "number",
+              "minimum": 0
+            },
+            "outputTokens": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": ["inputTokens", "outputTokens"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "costUsd": {
+      "type": ["number", "null"]
+    },
+    "ts": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "type",
+    "panelId",
+    "panelVersion",
+    "encounterId",
+    "checkId",
+    "checkType",
+    "taxonomy",
+    "score",
+    "threshold",
+    "pass",
+    "detail",
+    "labels",
+    "ts"
+  ],
+  "additionalProperties": false
+}

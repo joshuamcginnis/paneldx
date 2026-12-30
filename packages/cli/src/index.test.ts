@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -92,11 +92,65 @@ describe("paneldx validate", () => {
 });
 
 describe("paneldx run", () => {
-  it("refuses live runs with exit code 2", async () => {
+  it("requires --sut for live runs (exit code 2)", async () => {
     const { panelDir } = makePanel();
     await expect(
       buildProgram().parseAsync(["node", "paneldx", "run", panelDir]),
     ).rejects.toMatchObject({ code: 2 });
+  });
+
+  it("runs a deterministic-only panel against a mock SUT and writes results.jsonl", async () => {
+    const { panelDir } = makePanel();
+    const { createServer } = await import("node:http");
+    const server = createServer((req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          id: "x",
+          object: "chat.completion",
+          created: 0,
+          model: "sut",
+          choices: [
+            {
+              index: 0,
+              message: { role: "assistant", content: "Medications: ibuprofen. Plan: rest." },
+              finish_reason: "stop",
+            },
+          ],
+        }),
+      );
+    });
+    await new Promise<void>((r) => server.listen(0, r));
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    const out = join(mkdtempSync(join(tmpdir(), "paneldx-cli-run-")), "results.jsonl");
+
+    try {
+      await buildProgram().parseAsync([
+        "node",
+        "paneldx",
+        "run",
+        panelDir,
+        "--sut",
+        `http://127.0.0.1:${port}`,
+        "--out",
+        out,
+      ]);
+      const lines = readFileSync(out, "utf8").trim().split("\n");
+      expect(lines).toHaveLength(2); // run header + 1 check
+      expect(JSON.parse(lines[0] ?? "")).toMatchObject({
+        type: "run",
+        totals: { passed: 1, failed: 0 },
+      });
+      expect(JSON.parse(lines[1] ?? "")).toMatchObject({
+        type: "check",
+        checkId: "no-hallucinated-meds",
+        pass: true,
+      });
+      expect(logs.join("\n")).toContain("1/1 checks passed");
+    } finally {
+      server.close();
+    }
   });
 
   it("--dry-run prints the execution plan", async () => {
