@@ -522,7 +522,6 @@ export function buildProgram(): Command {
           description,
           encounters,
           model: env.model,
-          signal: AbortSignal.timeout(120_000),
         });
 
         const outDir = resolve(opts.out ?? join("panels", draft.id));
