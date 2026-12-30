@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** paneldx CLI. Usage: node packages/cli/src/index.ts <command> [args] */
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -244,7 +244,48 @@ export function buildProgram(): Command {
       }
     });
 
-  for (const cmd of ["generate", "cases", "gate"] as const) {
+  program
+    .command("gate")
+    .description("diff a candidate run against a baseline; exit 1 on regressions")
+    .requiredOption("--baseline <path>", "baseline results.jsonl")
+    .requiredOption("--candidate <path>", "candidate results.jsonl")
+    .option("--max-drop <0..1>", "also fail on score drops larger than this within passing checks")
+    .option(
+      "--update-baseline <path>",
+      "copy the candidate over this baseline path after a passing gate",
+    )
+    .action(
+      async (opts: {
+        baseline: string;
+        candidate: string;
+        maxDrop?: string;
+        updateBaseline?: string;
+      }) => {
+        const { diffRuns, formatGateReport } = await import("@paneldx/judge");
+        const { parseJsonl } = await import("@paneldx/core");
+        const baseline = parseJsonl(readFileSync(resolve(opts.baseline), "utf8"));
+        const candidate = parseJsonl(readFileSync(resolve(opts.candidate), "utf8"));
+
+        let maxDrop: number | undefined;
+        if (opts.maxDrop !== undefined) {
+          maxDrop = Number(opts.maxDrop);
+          if (!Number.isFinite(maxDrop) || maxDrop < 0 || maxDrop > 1)
+            throw new CliError(`invalid --max-drop: "${opts.maxDrop}"`, 2);
+        }
+
+        const report = diffRuns(baseline, candidate, maxDrop !== undefined ? { maxDrop } : {});
+        console.log(formatGateReport(report));
+
+        if (!report.pass) throw new CliError(`${report.regressions.length} regression(s) detected`);
+        if (opts.updateBaseline) {
+          mkdirSync(dirname(resolve(opts.updateBaseline)), { recursive: true });
+          writeFileSync(resolve(opts.updateBaseline), readFileSync(resolve(opts.candidate)));
+          console.log(`baseline updated: ${opts.updateBaseline}`);
+        }
+      },
+    );
+
+  for (const cmd of ["generate", "cases"] as const) {
     program
       .command(cmd)
       .description("not implemented yet — see https://github.com/joshuamcginnis/paneldx/issues")

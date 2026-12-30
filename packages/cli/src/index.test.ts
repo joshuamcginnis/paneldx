@@ -231,7 +231,7 @@ describe("paneldx run — env and entrypoint", () => {
 });
 
 describe("not-implemented commands", () => {
-  it.each(["generate", "cases", "gate"])("%s exits with code 2", async (cmd) => {
+  it.each(["generate", "cases"])("%s exits with code 2", async (cmd) => {
     await expect(buildProgram().parseAsync(["node", "paneldx", cmd])).rejects.toMatchObject({
       code: 2,
     });
