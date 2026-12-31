@@ -78,7 +78,7 @@ function mdToPage(srcPath: string, href: string, titleOverride?: string): Page {
   const title = titleOverride ?? /^#\s+(.+)$/m.exec(md)?.[1] ?? basename(srcPath, ".md");
   // rewrite .md links to .html
   const html = marked.parse(md.replace(/\]\(([^)]+)\.md(#[^)]+)?\)/g, "]($1.html$2)")) as string;
-  const text = md.replace(/[#*`|>\[\]()_-]/g, " ").replace(/\s+/g, " ").slice(0, 2000);
+  const text = md.replace(/[#*`|>[\]()_-]/g, " ").replace(/\s+/g, " ").slice(0, 2000);
   return { title, href, html, text };
 }
 
@@ -133,7 +133,7 @@ pages.push({
   title: "paneldx — run the panel before you ship",
   href: "index.html",
   html: readmeHtml,
-  text: readmeMd.replace(/[#*`|>\[\]()_-]/g, " ").replace(/\s+/g, " ").slice(0, 2000),
+  text: readmeMd.replace(/[#*`|>[\]()_-]/g, " ").replace(/\s+/g, " ").slice(0, 2000),
 });
 
 for (const f of readdirSync(join(ROOT, "docs")).filter((f) => f.endsWith(".md"))) {
