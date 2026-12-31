@@ -5,34 +5,20 @@ stays the eval harness; they stay the observability stack. The bridge is
 `results.jsonl` — every check record carries what a score needs: name, value,
 pass/fail, comment, and metadata.
 
+**Prereq:** a `.paneldx/results.jsonl` — start `examples/demo-sut` and set
+`PANELDX_LLM_*` (see [the walkthrough](../../docs/evaluate-a-model-in-a-day.md)).
+
 ## Ingestion sketch
 
-```python
-import json
-# langfuse example (opik's API is analogous): one score per check record
-from langfuse import Langfuse
+[`ingest.py`](ingest.py) (a real file in this directory; a sample, not part of
+paneldx's CI) maps each check record to a langfuse score
+(`create_score`, langfuse-python v3 — method names vary by SDK version, and
+trace-level scores require a `trace_id`; opik's API is analogous):
 
-langfuse = Langfuse()  # your env config
-lines = [json.loads(l) for l in open(".paneldx/results.jsonl") if l.strip()]
-run, checks = lines[0], lines[1:]
-
-for c in checks:
-    langfuse.score(
-        trace_id=None,                     # or attach to your production trace
-        name=f"paneldx.{c['checkId']}",
-        value=c["score"],
-        comment=c["detail"],
-        metadata={
-            "runId": c["runId"],
-            "panel": f"{c['panelId']}@{c['panelVersion']}",
-            "encounter": c["encounterId"],
-            "taxonomy": c["taxonomy"],
-            "threshold": c["threshold"],
-            "pass": c["pass"],
-            **{f"label.{k}": v for k, v in c["labels"].items()},
-        },
-    )
-```
+- `name`: `paneldx.<checkId>`
+- `value`: the normalized score; `comment`: the judge detail
+- `metadata`: `runId`, `panelId@panelVersion`, `encounterId`, `taxonomy`,
+  `threshold`, `pass`, and every encounter label as `label.<key>`
 
 ## Why this split works
 
@@ -43,5 +29,5 @@ for c in checks:
   production failure can be traced back to the exact panel content that should
   have caught it — and into a new encounter (the calibration flywheel).
 
-An OTel-native emitter (`emit --format otel-jsonl`) is on the research-informed
-backlog; this JSONL bridge covers the same ground today.
+A future OTel-native emitter (`paneldx emit otel-jsonl <panel>`) is on the
+research-informed backlog; this JSONL bridge covers the same ground today.
