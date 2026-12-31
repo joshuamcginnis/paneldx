@@ -1,54 +1,19 @@
 #!/usr/bin/env bash
 # Records AND converts the paneldx ≤60s demo (end-to-end reproducible).
-# Mock SUT (deterministic) + live judge (real measured cost).
+# The demo itself lives in script.sh (edit there); this is just record + convert.
 # Usage: assets/demo/record.sh  →  assets/demo/paneldx-demo.cast + paneldx-demo.gif
+#
+# Prerequisites: pnpm install; asciinema + agg (brew install asciinema agg);
+# a live judge in .env (PANELDX_LLM_API_KEY/BASE_URL/MODEL — any
+# OpenAI-compatible endpoint; ~$0.002 per recording).
 set -u
 cd "$(git rev-parse --show-toplevel)"
 
 CAST=assets/demo/paneldx-demo.cast
 GIF=assets/demo/paneldx-demo.gif
 
-asciinema rec --overwrite --command "bash -c '
-set -u
-stty cols 100 rows 30 2>/dev/null || true
-SUT=\"\"
-trap \"kill \\\$SUT 2>/dev/null; wait \\\$SUT 2>/dev/null\" EXIT
-clear
-echo \"\$ # a PR degrades a prompt... the CI gate should fail\"
-sleep 1
-
-echo \"\$ node examples/demo-sut/src/index.ts --mode mock --mock-note good &\"
-node examples/demo-sut/src/index.ts --mode mock --mock-note good >/dev/null 2>&1 &
-SUT=\$!
-sleep 1
-
-echo \"\$ paneldx run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/baseline.jsonl\"
-node packages/cli/src/index.ts run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/baseline.jsonl 2>/dev/null | grep -vE \"AI SDK\"
-kill \$SUT 2>/dev/null; wait \$SUT 2>/dev/null
-sleep 1
-
-echo \"\"
-echo \"# the degraded version (mock bad: laterality swap + hallucinated med + softened escalation)\"
-echo \"\$ node examples/demo-sut/src/index.ts --mode mock --mock-note bad &\"
-node examples/demo-sut/src/index.ts --mode mock --mock-note bad >/dev/null 2>&1 &
-SUT=\$!
-sleep 1
-
-echo \"\$ paneldx run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/results.jsonl\"
-node packages/cli/src/index.ts run panels/clinical-notes --sut http://127.0.0.1:8787 --out .paneldx/results.jsonl 2>/dev/null | grep -vE \"AI SDK\" | tail -3
-kill \$SUT 2>/dev/null; wait \$SUT 2>/dev/null
-sleep 1
-
-echo \"\"
-echo \"\$ paneldx gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl\"
-GATE_OUT=\$(mktemp)
-node packages/cli/src/index.ts gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl >\$GATE_OUT 2>/dev/null
-CODE=\$?
-grep -vE \"AI SDK\" \$GATE_OUT
-rm -f \$GATE_OUT
-echo \"exit code: \$CODE\"
-sleep 2
-'" "$CAST"
+[ -f .env ] || echo "warn: no .env — judge calls will fail (see .env.example)"
+asciinema rec --overwrite --command "bash assets/demo/script.sh" "$CAST"
 echo "recorded: $CAST"
-agg --speed 1.2 --font-size 16 "$CAST" "$GIF"
+agg --speed 1.5 --font-size 16 "$CAST" "$GIF"
 echo "converted: $GIF"
