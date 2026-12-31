@@ -18,7 +18,7 @@
       "type": "string",
       "minLength": 1
     },
-    "sut": {
+    "target": {
       "type": "string",
       "minLength": 1
     },
@@ -69,6 +69,6 @@
       "additionalProperties": false
     }
   },
-  "required": ["type", "runId", "panelId", "panelVersion", "sut", "ts", "durationMs", "totals"],
+  "required": ["type", "runId", "panelId", "panelVersion", "target", "ts", "durationMs", "totals"],
   "additionalProperties": false
 }

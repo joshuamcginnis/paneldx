@@ -24,7 +24,7 @@ const KNOWN_ENCOUNTER_FILES = new Set([
  * 2. dir = backup MINUS panel.yaml/prompts/encounters (gold/, README, and
  *    everything else preserved verbatim), PLUS the draft's versions; unknown
  *    files inside KEPT encounter dirs are also preserved
- * NOTE: a kill between rename and completion leaves <dir>.bak-<pid> —
+ * NOTE: a kill between rename and completion leaves <dir>.bak-<pid>;
  * recover with `mv <dir>.bak-<pid> <dir>`.
  */
 export function applyModifiedPanel(
@@ -35,7 +35,7 @@ export function applyModifiedPanel(
   const backupDir = `${dir}.bak-${process.pid}`;
   if (existsSync(backupDir)) {
     throw new CliError(
-      `stale backup ${backupDir} exists (interrupted earlier apply?) — inspect it, then restore with \`mv "${backupDir}" "${dir}"\` or delete it`,
+      `stale backup ${backupDir} exists (interrupted earlier apply?); inspect it, then restore with \`mv "${backupDir}" "${dir}"\` or delete it`,
       2,
     );
   }
@@ -85,11 +85,11 @@ export function applyModifiedPanel(
       renameSync(backupDir, dir);
     } catch (restoreError) {
       throw new CliError(
-        `apply failed AND restore failed — your panel is intact at ${backupDir}; restore with \`mv "${backupDir}" "${dir}"\`: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`,
+        `apply failed AND restore failed; your panel is intact at ${backupDir}; restore with \`mv "${backupDir}" "${dir}"\`: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`,
       );
     }
     throw new CliError(
-      `apply failed — original panel restored: ${e instanceof Error ? e.message : String(e)}`,
+      `apply failed; original panel restored: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
   rmSync(backupDir, { recursive: true, force: true });

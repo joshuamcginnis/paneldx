@@ -6,10 +6,10 @@ import type { CheckRecord, ResultsLine, RunRecord } from "@paneldx/core";
  * within passing are informational unless --max-drop is set. Cost is reported
  * (judge-only, see results contract), never gated on.
  *
- * Compatibility: the two runs must be from the SAME panel (panelId) — diffing
+ * Compatibility: the two runs must be from the SAME panel (panelId); diffing
  * across panels is a false key collision and errors out. panelVersion/judgeModel
  * mismatches produce warnings (a judge upgrade makes flips indistinguishable
- * from SUT regressions) but do not fail.
+ * from target regressions) but do not fail.
  */
 
 export type CheckDiff = {
@@ -22,7 +22,7 @@ export type CheckDiff = {
   candidate: { score: number; pass: boolean };
   scoreDelta: number;
   detail: string;
-  /** SUT-errored records gate as failures but are reported separately from product regressions */
+  /** target-errored records gate as failures but are reported separately from product regressions */
   errored: boolean;
 };
 
@@ -30,7 +30,7 @@ export type GateReport = {
   pass: boolean;
   warnings: string[];
   regressions: CheckDiff[];
-  /** regressions caused by SUT errors (detail starts "SUT error:") — infra noise, not product signal */
+  /** regressions caused by target errors (detail starts "target error:"); infra noise, not product signal */
   errored: CheckDiff[];
   /** within-passing score drops beyond --max-drop */
   drops: CheckDiff[];
@@ -46,7 +46,7 @@ export type GateReport = {
 export class PanelMismatchError extends Error {
   constructor(baseline: string, candidate: string) {
     super(
-      `panel mismatch: baseline is "${baseline}" but candidate is "${candidate}" — refusing to diff different panels`,
+      `panel mismatch: baseline is "${baseline}" but candidate is "${candidate}"; refusing to diff different panels`,
     );
     this.name = "PanelMismatchError";
   }
@@ -65,7 +65,7 @@ function runLine(lines: ResultsLine[]): RunRecord | undefined {
 }
 
 function isErrored(c: CheckRecord): boolean {
-  return c.detail.startsWith("SUT error:");
+  return c.detail.startsWith("target error:");
 }
 
 export function diffRuns(
@@ -85,7 +85,7 @@ export function diffRuns(
     }
     if (baseRun.judgeModel !== candRun.judgeModel && (baseRun.judgeModel || candRun.judgeModel)) {
       warnings.push(
-        `judgeModel changed: ${baseRun.judgeModel ?? "(none)"} → ${candRun.judgeModel ?? "(none)"} — pass/fail flips may be judge drift, not SUT regressions`,
+        `judgeModel changed: ${baseRun.judgeModel ?? "(none)"} → ${candRun.judgeModel ?? "(none)"}; pass/fail flips may be judge drift, not target regressions`,
       );
     }
   }
@@ -185,7 +185,7 @@ export function formatGateReport(report: GateReport): string {
     for (const r of report.regressions) lines.push(fmtDiff(r));
   }
   if (report.errored.length > 0) {
-    lines.push("ERRORED (SUT failures — infra noise, not product regressions):");
+    lines.push("ERRORED (target failures; infra noise, not product regressions):");
     for (const r of report.errored) lines.push(fmtDiff(r));
   }
   if (report.drops.length > 0) {

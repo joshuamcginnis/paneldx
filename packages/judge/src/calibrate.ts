@@ -10,7 +10,7 @@ import type { LlmClient } from "./types.ts";
 /**
  * Judge self-calibration: runs each rubric check against its gold set and
  * scores the judge as a binary classifier (pass/fail at the check's
- * defaultThreshold — per-encounter overrides don't apply to calibration).
+ * defaultThreshold; per-encounter overrides don't apply to calibration).
  * Precision/recall are reported with their n; small gold sets are indicative
  * only, and the CLI says so.
  */
@@ -67,7 +67,7 @@ export async function runCalibration(
   try {
     files = readdirSync(goldDir).filter((f) => f.endsWith(".yaml"));
   } catch {
-    return []; // no gold dir — nothing to calibrate
+    return []; // no gold dir; nothing to calibrate
   }
 
   const results: CheckCalibration[] = [];
@@ -94,7 +94,7 @@ export async function runCalibration(
     };
 
     for (const entry of gold.entries) {
-      // ValidatedPanel guarantees the encounter/check exist — no dead guards here
+      // ValidatedPanel guarantees the encounter/check exist; no dead guards here
       const encounter = panel.encounters.find((e) => e.id === entry.encounterId);
       if (!encounter)
         throw new Error(

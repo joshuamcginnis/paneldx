@@ -1,10 +1,10 @@
 /**
- * The demo-sut's note-generation prompt, with degradation knobs.
- * Degrade modes remove specific instructions — this is how the mutation suite
+ * The demo-target's note-generation prompt, with degradation knobs.
+ * Degrade modes remove specific instructions; this is how the mutation suite
  * (DX-14) and the demo video (DX-16) produce known-bad behavior on demand.
  *
  * Scope note: laterality/escalation/medication/prompt are PROMPT-SPACE mutation
- * (instruction removal — judge-grade models are often robust to it: DX-14's
+ * (instruction removal; judge-grade models often ignore it: DX-14's
  * first live run caught only the full "prompt" rewrite via hallucination).
  * "context" is CONTEXT-SPACE mutation: the chart is dropped from the request,
  * so the note must hallucinate/omit (422s when the request has no chart).

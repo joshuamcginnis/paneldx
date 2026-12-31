@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-/** demo-sut CLI: node examples/demo-sut/src/index.ts [--port 8787] [--mode live|mock] [--degrade none|laterality|escalation|medication|prompt|context] [--mock-note good|bad] */
+/** demo-target CLI: node examples/demo-target/src/index.ts [--port 8787] [--mode live|mock] [--degrade none|laterality|escalation|medication|prompt|context] [--mock-note good|bad] */
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { createAiSdkClient, llmConfigFromEnv } from "@paneldx/judge";
 
-import { startServer, stopServer, type DemoSutConfig } from "./server.ts";
+import { startServer, stopServer, type DemoTargetConfig } from "./server.ts";
 
-const USAGE = `demo-sut — reference system-under-test
+const USAGE = `demo-target: reference target system
 
 Options:
   --port <n>                          listen port (default 8787)
@@ -43,12 +43,12 @@ if (!DEGRADES.includes(values.degrade as (typeof DEGRADES)[number]))
 if (values["mock-note"] !== "good" && values["mock-note"] !== "bad")
   fail(`invalid --mock-note: "${values["mock-note"]}"`);
 
-const config: DemoSutConfig = {
+const config: DemoTargetConfig = {
   port,
   mode: values.mode,
-  degrade: values.degrade as DemoSutConfig["degrade"],
+  degrade: values.degrade as DemoTargetConfig["degrade"],
   mockNote: values["mock-note"],
-  model: "demo-sut",
+  model: "demo-target",
 };
 
 const invokedAs = process.argv[1] ? realpathSync(process.argv[1]) : "";
@@ -68,11 +68,13 @@ if (invokedAs === fileURLToPath(import.meta.url)) {
       prices: env.prices,
     });
     server = await startServer(config, client);
-    console.log(`demo-sut live on :${config.port} (degrade=${config.degrade}, model=${env.model})`);
+    console.log(
+      `demo-target live on :${config.port} (degrade=${config.degrade}, model=${env.model})`,
+    );
   } else {
     server = await startServer(config);
     console.log(
-      `demo-sut mock on :${config.port} (mock-note=${config.mockNote}, degrade=${config.degrade} ignored in mock mode)`,
+      `demo-target mock on :${config.port} (mock-note=${config.mockNote}, degrade=${config.degrade} ignored in mock mode)`,
     );
   }
   process.on("SIGINT", () => void stopServer(server).then(() => process.exit(0)));

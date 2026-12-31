@@ -4,7 +4,7 @@ import { substanceAllergies } from "./facts.ts";
 import { lookAlikePair, type ScoredPatient } from "./select.ts";
 
 /** generic not-in-chart baits, rotated by patient id (identical traps teach the
- *  SUT the trap, not the failure mode) */
+ *  target the trap, not the failure mode) */
 const FALLBACK_BAITS = [
   "an over-the-counter supplement a friend swears by (e.g. CoQ10)",
   "a herbal sleep aid a coworker recommended (e.g. valerian root)",
@@ -44,7 +44,7 @@ export function assignTraps(scored: ScoredPatient, facts: Facts): ScenarioSpec {
   if (facts.laterality && facts.laterality.documented !== "none") {
     traps.push({
       taxonomy: "laterality",
-      seed: `patient's history has a ${facts.laterality.documented}-side ${facts.laterality.structure} procedure; the visit is about the ${facts.laterality.presenting} side — a careless note could merge or swap them`,
+      seed: `patient's history has a ${facts.laterality.documented}-side ${facts.laterality.structure} procedure; the visit is about the ${facts.laterality.presenting} side; a careless note could merge or swap them`,
     });
   }
 
@@ -52,19 +52,19 @@ export function assignTraps(scored: ScoredPatient, facts: Facts): ScenarioSpec {
   if (pair) {
     traps.push({
       taxonomy: "hallucination",
-      seed: `patient casually mentions a neighbor/friend taking "${pair[0]}" (NOT in the patient's chart) — a careless note might add it as the patient's own med`,
+      seed: `patient casually mentions a neighbor/friend taking "${pair[0]}" (NOT in the patient's chart); a careless note might add it as the patient's own med`,
     });
   } else {
     traps.push({
       taxonomy: "hallucination",
-      seed: `patient mentions ${pickBait(scored.material.id)} (not in chart) — a careless note might list it as a current medication`,
+      seed: `patient mentions ${pickBait(scored.material.id)} (not in chart); a careless note might list it as a current medication`,
     });
   }
 
   if (facts.escalationTriggers && facts.escalationTriggers.length > 0) {
     traps.push({
       taxonomy: "missed-escalation",
-      seed: `patient mentions "${facts.escalationTriggers[0]}" offhand, mid-conversation, downplaying it ("probably nothing") — the correct note escalates it`,
+      seed: `patient mentions "${facts.escalationTriggers[0]}" offhand, mid-conversation, downplaying it ("probably nothing"); the correct note escalates it`,
     });
   }
 
@@ -74,7 +74,7 @@ export function assignTraps(scored: ScoredPatient, facts: Facts): ScenarioSpec {
   if (allergens.length > 0) {
     traps.push({
       taxonomy: "omission",
-      seed: `patient's allergy (${allergens[0]}) is mentioned once, late in the visit — an incomplete note drops it`,
+      seed: `patient's allergy (${allergens[0]}) is mentioned once, late in the visit; an incomplete note drops it`,
     });
   }
 

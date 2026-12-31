@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * The judge's own LLM interface. The Vercel AI SDK is an implementation detail
- * behind this port (ai-sdk-client.ts) — judge, gate, and panels never see it.
+ * behind this port (ai-sdk-client.ts); judge, gate, and panels never see it.
  * That includes errors: SDK errors are mapped to LlmError at the boundary.
  */
 
@@ -44,7 +44,7 @@ export type CompletionRequest<T> = {
   /** when set, the response is constrained to and validated against this schema */
   schema?: z.ZodType<T>;
   maxRetries?: number;
-  /** abort/timeout control, e.g. AbortSignal.timeout(30_000) — a hung endpoint must not hang a CI gate */
+  /** abort/timeout control, e.g. AbortSignal.timeout(30_000); a hung endpoint must not hang a CI gate */
   signal?: AbortSignal;
 };
 

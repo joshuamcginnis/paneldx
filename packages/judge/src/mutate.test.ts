@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { CheckRecord, ResultsLine, RunRecord, ValidatedPanel } from "@paneldx/core";
 import { describe, expect, it } from "vitest";
 
-import { runMutationSuite, type SutHandle } from "./mutate.ts";
+import { runMutationSuite, type TargetHandle } from "./mutate.ts";
 import type { CompletionRequest, CompletionResult, LlmClient } from "./types.ts";
 
 const GOOD_NOTE =
@@ -77,7 +77,7 @@ function runHeader(costUsd: number | null): RunRecord {
     runId: "r",
     panelId: "t",
     panelVersion: "0.1.0",
-    sut: "s",
+    target: "s",
     ts: "t",
     durationMs: 0,
     totals: { encounters: 1, checks: 2, passed: 2, failed: 0, errors: 0, costUsd },
@@ -107,8 +107,8 @@ function baseline(): ResultsLine[] {
   return [runHeader(0.001), ...goodCheckRecords()];
 }
 
-/** spawnSut backed by in-process canned servers on EPHEMERAL ports: mode!=null → bad note, null → good note */
-function cannedSpawner(): (mode: string | null, port: number) => Promise<SutHandle> {
+/** spawnTarget backed by in-process canned servers on EPHEMERAL ports: mode!=null → bad note, null → good note */
+function cannedSpawner(): (mode: string | null, port: number) => Promise<TargetHandle> {
   return async (mode, _port) => {
     const { createServer } = await import("node:http");
     const note = mode === null ? GOOD_NOTE : BAD_NOTE;
@@ -119,7 +119,7 @@ function cannedSpawner(): (mode: string | null, port: number) => Promise<SutHand
           id: "x",
           object: "chat.completion",
           created: 0,
-          model: "sut",
+          model: "target",
           choices: [
             { index: 0, message: { role: "assistant", content: note }, finish_reason: "stop" },
           ],
@@ -137,12 +137,12 @@ function cannedSpawner(): (mode: string | null, port: number) => Promise<SutHand
 }
 
 describe("runMutationSuite", () => {
-  it("catches every mutant (deterministic panel, canned SUTs) and reports zero false failures", async () => {
+  it("catches every mutant (deterministic panel, canned targets) and reports zero false failures", async () => {
     const report = await runMutationSuite({
       panel: makePanel(),
       baseline: baseline(),
       llm: { client: NOOP_LLM, model: "j" },
-      spawnSut: cannedSpawner(),
+      spawnTarget: cannedSpawner(),
       modes: ["laterality", "prompt"],
       stabilityRuns: 3,
       now: () => new Date("2026-12-30T00:00:00Z"),
@@ -162,7 +162,7 @@ describe("runMutationSuite", () => {
       panel: makePanel(),
       baseline: baseline(),
       llm: { client: NOOP_LLM, model: "j" },
-      spawnSut: async (mode, port) => {
+      spawnTarget: async (mode, port) => {
         const inner = cannedSpawner();
         return inner(mode === "escalation" ? null : mode, port);
       },
@@ -175,13 +175,13 @@ describe("runMutationSuite", () => {
     expect(report.mutants.find((m) => m.mode === "escalation")?.status).toBe("survived");
   });
 
-  it("counts false failures when the undegraded SUT trips the gate (judge variance path)", async () => {
+  it("counts false failures when the undegraded target trips the gate (judge variance path)", async () => {
     // baseline built from a GOOD run, but stability runs serve the BAD note → every run false-fails
     const report = await runMutationSuite({
       panel: makePanel(),
       baseline: baseline(),
       llm: { client: NOOP_LLM, model: "j" },
-      spawnSut: async (mode, port) => {
+      spawnTarget: async (mode, port) => {
         const inner = cannedSpawner();
         return inner(mode ?? "also-bad", port); // null runs get bad notes too
       },
@@ -198,7 +198,7 @@ describe("runMutationSuite", () => {
       panel: makePanel(),
       baseline: baseline(),
       llm: { client: NOOP_LLM, model: "j" },
-      spawnSut: async (mode, port) => {
+      spawnTarget: async (mode, port) => {
         const inner = cannedSpawner();
         return inner(mode, port);
       },
@@ -218,7 +218,7 @@ describe("formatMutationReport", () => {
       panel: makePanel(),
       baseline: baseline(),
       llm: { client: NOOP_LLM, model: "j" },
-      spawnSut: cannedSpawner(),
+      spawnTarget: cannedSpawner(),
       modes: ["laterality"],
       stabilityRuns: 3,
       now: () => new Date("2026-12-30T00:00:00Z"),

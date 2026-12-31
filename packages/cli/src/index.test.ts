@@ -93,11 +93,11 @@ describe("paneldx validate", () => {
 });
 
 describe("paneldx run", () => {
-  it("defaults --sut to the demo address and notes it", async () => {
+  it("defaults --target to the demo address and notes it", async () => {
     const { panelDir } = makePanel();
-    // no --sut: proceeds against the default (never a code-2 usage error); whether the
+    // no --target: proceeds against the default (never a code-2 usage error); whether the
     // run then succeeds or fails depends on the environment, so assert the note + not-2.
-    // --out keeps a live demo-sut from writing results into the repo.
+    // --out keeps a live demo-target from writing results into the repo.
     try {
       await buildProgram().parseAsync([
         "node",
@@ -110,10 +110,10 @@ describe("paneldx run", () => {
     } catch (e) {
       expect((e as CliError).code ?? 1).not.toBe(2);
     }
-    expect(logs.join("\n")).toContain("no --sut given; using http://127.0.0.1:8787");
+    expect(logs.join("\n")).toContain("no --target given; using http://127.0.0.1:8787");
   });
 
-  it("runs a deterministic-only panel against a mock SUT and writes results.jsonl", async () => {
+  it("runs a deterministic-only panel against a mock target and writes results.jsonl", async () => {
     const { panelDir } = makePanel();
     const { createServer } = await import("node:http");
     const server = createServer((req, res) => {
@@ -123,7 +123,7 @@ describe("paneldx run", () => {
           id: "x",
           object: "chat.completion",
           created: 0,
-          model: "sut",
+          model: "target",
           choices: [
             {
               index: 0,
@@ -145,7 +145,7 @@ describe("paneldx run", () => {
         "paneldx",
         "run",
         panelDir,
-        "--sut",
+        "--target",
         `http://127.0.0.1:${port}`,
         "--out",
         out,
@@ -176,7 +176,7 @@ describe("paneldx run", () => {
   });
 });
 
-describe("paneldx run — env and entrypoint", () => {
+describe("paneldx run: env and entrypoint", () => {
   it("errors clearly when rubric checks exist but PANELDX_LLM_* is unset", async () => {
     const root = mkdtempSync(join(tmpdir(), "paneldx-cli-rubric-"));
     writeFileSync(join(root, "taxonomy.yaml"), stringify(TAXONOMY));
@@ -216,7 +216,7 @@ describe("paneldx run — env and entrypoint", () => {
           "paneldx",
           "run",
           panelDir,
-          "--sut",
+          "--target",
           "http://127.0.0.1:1",
         ]),
       ).rejects.toMatchObject({ message: expect.stringContaining("PANELDX_LLM_API_KEY") });
@@ -225,7 +225,7 @@ describe("paneldx run — env and entrypoint", () => {
     }
   });
 
-  it("entrypoint defaults --sut with a note; never a usage error; no stack trace", () => {
+  it("entrypoint defaults --target with a note; never a usage error; no stack trace", () => {
     const { panelDir } = makePanel();
     const result = spawnSync(
       process.execPath,
@@ -243,10 +243,10 @@ describe("paneldx run — env and entrypoint", () => {
         timeout: 60_000,
       },
     );
-    // environment-independent: a live demo-sut on :8787 makes the run succeed,
-    // otherwise it fails at the SUT connect — either way it's not a usage error
+    // environment-independent: a live demo-target on :8787 makes the run succeed,
+    // otherwise it fails at the target connect; either way it's not a usage error
     expect(result.status).not.toBe(2);
-    expect(result.stdout).toContain("no --sut given; using http://127.0.0.1:8787");
+    expect(result.stdout).toContain("no --target given; using http://127.0.0.1:8787");
     expect(result.stderr).not.toMatch(/\n\s+at \S+/); // no stack frames
   });
 });

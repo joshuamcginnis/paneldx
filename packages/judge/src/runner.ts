@@ -9,21 +9,21 @@ import { readEncounterInputs, rubricVars, runRubricCheck } from "./rubric/rubric
 import { LlmError, type LlmClient } from "./types.ts";
 
 /**
- * Panel runner: executes every encounter against a system-under-test endpoint,
+ * Panel runner: executes every encounter against the target endpoint,
  * evaluates every subscribed check, resolves thresholds, and produces the
  * results.jsonl records (run header + one check line per execution).
  *
  * Semantics (v0):
- * - pass/fail = score >= threshold, computed here — the single source of truth
- * - a failed SUT call records that encounter's checks as failed
- *   (score 0, detail "SUT error: …") and the run CONTINUES; totals.errors counts them
- * - judge/SUT vars use the same trimmed content sent to the SUT
- * - SUT request is minimally configurable (fixed model name, no auth) — v0 limit
+ * - pass/fail = score >= threshold, computed here; the single source of truth
+ * - a failed target call records that encounter's checks as failed
+ *   (score 0, detail "target error: …") and the run CONTINUES; totals.errors counts them
+ * - judge/target vars use the same trimmed content sent to the target
+ * - target request is minimally configurable (fixed model name, no auth); v0 limit
  */
 
 export type RunOptions = {
-  /** base URL of the SUT's OpenAI-compatible endpoint, e.g. http://127.0.0.1:8787 */
-  sutUrl: string;
+  /** base URL of the target's OpenAI-compatible endpoint, e.g. http://127.0.0.1:8787 */
+  targetUrl: string;
   /** required when the panel has llm-rubric checks */
   llm?: { client: LlmClient; model: string; temperature?: number | undefined };
   signal?: AbortSignal;
@@ -36,38 +36,41 @@ export type RunOutput = {
   checks: CheckRecord[];
 };
 
-function buildSutInput(transcript: string, fhir: string): string {
+function buildTargetInput(transcript: string, fhir: string): string {
   const parts = [`VISIT TRANSCRIPT:\n${transcript}`];
   if (fhir) parts.push(`PATIENT CHART (FHIR):\n${fhir}`);
   return parts.join("\n\n");
 }
 
-function toSutError(e: unknown): LlmError {
+function toTargetError(e: unknown): LlmError {
   if (e instanceof LlmError) return e;
   const message = e instanceof Error ? e.message : String(e);
-  return new LlmError("unknown", `SUT request failed: ${message}`, { retryable: false });
+  return new LlmError("unknown", `target request failed: ${message}`, { retryable: false });
 }
 
-/** call the SUT's OpenAI-compatible endpoint and return the completion content */
-export async function callSut(
-  sutUrl: string,
+/** call the target's OpenAI-compatible endpoint and return the completion content */
+export async function callTarget(
+  targetUrl: string,
   input: string,
   signal?: AbortSignal,
 ): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(`${sutUrl.replace(/\/$/, "")}/v1/chat/completions`, {
+    res = await fetch(`${targetUrl.replace(/\/$/, "")}/v1/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ model: "paneldx-sut", messages: [{ role: "user", content: input }] }),
+      body: JSON.stringify({
+        model: "paneldx-target",
+        messages: [{ role: "user", content: input }],
+      }),
       ...(signal !== undefined ? { signal } : {}),
     });
   } catch (e) {
-    throw toSutError(e); // ECONNREFUSED, abort, DNS, …
+    throw toTargetError(e); // ECONNREFUSED, abort, DNS, …
   }
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    const message = `SUT request failed: ${res.status} ${text.slice(0, 200)}`;
+    const message = `target request failed: ${res.status} ${text.slice(0, 200)}`;
     if (res.status === 429)
       throw new LlmError("rate_limit", message, { status: 429, retryable: true });
     if (res.status === 401 || res.status === 403)
@@ -80,11 +83,11 @@ export async function callSut(
   try {
     body = (await res.json()) as typeof body;
   } catch (e) {
-    throw toSutError(e); // non-JSON body
+    throw toTargetError(e); // non-JSON body
   }
   const content = body.choices?.[0]?.message?.content;
   if (typeof content !== "string")
-    throw new LlmError("unknown", "SUT response missing choices[0].message.content", {
+    throw new LlmError("unknown", "target response missing choices[0].message.content", {
       retryable: false,
     });
   return content;
@@ -123,11 +126,11 @@ export async function runPanel(panel: ValidatedPanel, opts: RunOptions): Promise
 
     let output: string;
     try {
-      output = await callSut(opts.sutUrl, buildSutInput(transcript, fhir), opts.signal);
+      output = await callTarget(opts.targetUrl, buildTargetInput(transcript, fhir), opts.signal);
     } catch (e) {
       // per-encounter failure: record all its checks as failed, continue the run
       errors += 1;
-      const detail = `SUT error: ${e instanceof Error ? e.message : String(e)}`;
+      const detail = `target error: ${e instanceof Error ? e.message : String(e)}`;
       for (const applied of enc.checks) {
         const check = manifest.checks.find((c) => c.id === applied.id);
         if (!check) continue;
@@ -207,7 +210,7 @@ export async function runPanel(panel: ValidatedPanel, opts: RunOptions): Promise
     runId,
     panelId: manifest.id,
     panelVersion: manifest.version,
-    sut: opts.sutUrl,
+    target: opts.targetUrl,
     ...(opts.llm !== undefined ? { judgeModel: opts.llm.model } : {}),
     ts: now().toISOString(),
     durationMs: Math.max(0, now().getTime() - startedAt),

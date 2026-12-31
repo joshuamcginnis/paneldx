@@ -2,14 +2,14 @@ import type { Facts } from "@paneldx/core";
 
 import { RED_FLAG_TERMS, sideOf, structureOf, type PatientMaterial } from "./bundle.ts";
 
-/** junk Synthea allergy codes ("Allergic disposition (finding)") — prefer
+/** junk Synthea allergy codes ("Allergic disposition (finding)"); prefer
  *  substance-level allergens; these are traps/tests, not allergies */
 export function substanceAllergies(allergies: string[]): string[] {
   return allergies.filter((a) => !/disposition|finding|atopic|propensity/i.test(a));
 }
 
 /**
- * Programmatic facts derivation from parsed FHIR material — deterministic,
+ * Programmatic facts derivation from parsed FHIR material; deterministic,
  * no LLM. This is what keeps deterministic checks opinion-free:
  * facts come FROM the chart, not from a model's reading of it.
  */
@@ -22,7 +22,7 @@ export function deriveFacts(material: PatientMaterial): Facts {
   }
 
   // laterality: a documented (history/procedure) side + a presenting (active condition)
-  // side for the same bilateral structure. Only truthful derivations — no invention.
+  // side for the same bilateral structure. Only truthful derivations; no invention.
   const documented = new Map<string, "left" | "right" | "bilateral">();
   for (const proc of material.procedures) {
     const structure = structureOf(proc);
@@ -38,7 +38,7 @@ export function deriveFacts(material: PatientMaterial): Facts {
   for (const [structure, docSide] of documented) {
     const presSide = presenting.get(structure) ?? docSide;
     // only record a laterality fact when there's an actual swap surface
-    // (documented != presenting) — same-side is vacuous, not a trap
+    // (documented != presenting); same-side is vacuous, not a trap
     if (presSide !== docSide) {
       facts.laterality = { structure, documented: docSide, presenting: presSide };
       break;

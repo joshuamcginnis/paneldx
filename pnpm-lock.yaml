@@ -210,7 +210,7 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
 
-  examples/demo-sut:
+  examples/demo-target:
     dependencies:
       '@paneldx/judge':
         specifier: workspace:*

@@ -1,7 +1,7 @@
 import type { CheckResult } from "../checks/types.ts";
 import type { Usage } from "../types.ts";
 
-/** Input for one llm-rubric check execution against one SUT output. */
+/** Input for one llm-rubric check execution against one target output. */
 export type RubricContext = {
   checkId: string;
   /** judge prompt file content; may contain {{VAR}} placeholders */

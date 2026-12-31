@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * paneldx schema v0 — the contract between panel content and the harness.
+ * paneldx schema v0: the contract between panel content and the harness.
  * Panels declare `schemaVersion`; this module is the source of truth, and the
  * JSON Schemas in packages/core/schema are emitted from these definitions.
  */
@@ -80,7 +80,7 @@ export const PanelManifestSchema = z.strictObject({
   task: z.string().min(1),
   defaults: z
     .strictObject({
-      /** model NAME only — endpoints and keys come from env, never from panel content */
+      /** model NAME only; endpoints and keys come from env, never from panel content */
       judgeModel: z.string().min(1),
       judgeTemperature: z.number().min(0).max(2),
     })
@@ -134,7 +134,7 @@ export const GoldEntrySchema = z.strictObject({
   encounterId: IdSchema,
   /** path to the expected-output artifact, relative to the panel dir */
   output: z.string().min(1),
-  /** expected binary verdict at the check's defaultThreshold — calibration is binary classification */
+  /** expected binary verdict at the check's defaultThreshold; calibration is binary classification */
   expectedVerdict: z.enum(["pass", "fail"]),
   rationale: z.string().min(1),
 });

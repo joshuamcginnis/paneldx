@@ -7,7 +7,7 @@ const RUN: RunRecord = {
   runId: "r1",
   panelId: "p",
   panelVersion: "0.1.0",
-  sut: "http://x",
+  target: "http://x",
   ts: "2026-12-30T00:00:00Z",
   durationMs: 42,
   totals: { encounters: 1, checks: 1, passed: 1, failed: 0, errors: 0, costUsd: 0.001 },

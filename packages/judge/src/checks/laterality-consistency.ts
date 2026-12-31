@@ -1,7 +1,7 @@
 import type { CheckResult, DeterministicContext, DeterministicCheckFn } from "./types.ts";
 
 /**
- * laterality-consistency (v0 heuristic — documented limits):
+ * laterality-consistency (v0 heuristic; documented limits):
  *
  * Verifies the note keeps documented (history) and presenting (current complaint)
  * sides straight for facts.laterality.structure (e.g. knee). Every clause
@@ -57,7 +57,7 @@ export const lateralityConsistency: DeterministicCheckFn = (
 ): CheckResult => {
   const lat = ctx.facts.laterality;
   if (!lat || (lat.documented === "none" && lat.presenting === "none")) {
-    return { checkId: ctx.checkId, score: 1, detail: "no laterality facts — check not applicable" };
+    return { checkId: ctx.checkId, score: 1, detail: "no laterality facts; check not applicable" };
   }
   const structureRe = new RegExp(`\\b${escapeRegExp(lat.structure.toLowerCase())}s?\\b`, "i");
   const violations: string[] = [];

@@ -13,7 +13,7 @@ export type PatientMaterial = {
   medications: string[];
   procedures: string[];
   allergies: string[];
-  /** source bundle filename (Synthea names files <name>_<uuid>.json — NOT Patient.id) */
+  /** source bundle filename (Synthea names files <name>_<uuid>.json; NOT Patient.id) */
   sourceFile?: string;
 };
 
@@ -30,7 +30,7 @@ type FhirEntry = {
   };
 };
 
-/** Synthea emits one MedicationRequest per FILL — dedupe by normalized text so
+/** Synthea emits one MedicationRequest per FILL; dedupe by normalized text so
  *  polypharmacy scoring and facts reflect unique drugs, not refill count */
 function dedupeTexts(texts: string[]): string[] {
   const seen = new Map<string, string>();

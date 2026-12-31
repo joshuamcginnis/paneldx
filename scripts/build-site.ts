@@ -1,5 +1,5 @@
 /**
- * build-site.ts — generate the static docs site (site/) from repo content.
+ * build-site.ts: generate the static docs site (site/) from repo content.
  * Zero framework: marked for markdown, one template, a generated panel index,
  * and a client-side search over search-index.json. Run: pnpm build:site
  */
@@ -148,11 +148,11 @@ const readmeMd = readFileSync(join(ROOT, "README.md"), "utf8")
   .replace(/\]\(assets\//g, `](${GITHUB}/blob/main/assets/`)
   .replace(/\]\((SECURITY\.md|LICENSE|panels\/[^)]+|docs\/[^)]+)\)/g, `](${GITHUB}/blob/main/$1)`);
 const readmeHtml = marked.parse(
-  // .md→.html only for relative links (skip absolute URLs — GitHub blob pages end in .md)
+  // .md→.html only for relative links (skip absolute URLs; GitHub blob pages end in .md)
   readmeMd.replace(/\]\((?!https?:)([^)]+)\.md(#[^)]+)?\)/g, "]($1.html$2)"),
 ) as string;
 pages.push({
-  title: "paneldx — run the panel before you ship",
+  title: "paneldx: run the panel before you ship",
   href: "index.html",
   html: readmeHtml,
   text: readmeMd

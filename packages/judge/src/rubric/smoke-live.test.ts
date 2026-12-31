@@ -19,7 +19,7 @@ const REPO_ROOT = join(import.meta.dirname, "../../../..");
 try {
   process.loadEnvFile(join(REPO_ROOT, ".env"));
 } catch {
-  // no .env — smoke test will skip
+  // no .env; smoke test will skip
 }
 
 const hasEnv = Boolean(

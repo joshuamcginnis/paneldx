@@ -1,5 +1,5 @@
 """Example: gate a paneldx run from pytest. Requires a results.jsonl from
-`paneldx run` — this file is a sample, not part of paneldx's CI."""
+`paneldx run`; this file is a sample, not part of paneldx's CI."""
 import json
 from pathlib import Path
 

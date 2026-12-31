@@ -1,11 +1,11 @@
 # @paneldx/cli
 
-`paneldx` — versioned clinical eval panels + a thin harness. **Run the panel before you ship.**
+`paneldx`: versioned clinical eval panels + a thin harness. **Run the panel before you ship.**
 
 ```bash
 paneldx validate panels/clinical-notes          # schema + cross-references
 paneldx run panels/clinical-notes --dry-run     # execution plan, no LLM calls
-paneldx run panels/clinical-notes               # live run → results.jsonl (--sut defaults noted)
+paneldx run panels/clinical-notes               # live run → results.jsonl (--target defaults noted)
 paneldx gate                                    # exit 1 on regression (defaults to .paneldx layout)
 ```
 
@@ -15,4 +15,4 @@ Commands: `validate`, `run`, `calibrate`, `gate`, `mutate`, `generate`, `modify`
 
 Docs, panels, and source: <https://github.com/joshuamcginnis/paneldx>
 
-License: Apache-2.0. Synthetic data only — no PHI, ever.
+License: Apache-2.0. Synthetic data only; no PHI, ever.

@@ -82,7 +82,7 @@ describe("emitPromptfooConfig", () => {
       threshold: 1.0, // per-encounter override resolved
       metric: "missed-escalation.escalation-captured", // taxonomy survives translation
     });
-    // {{OUTPUT}} stripped to a static phrase — promptfoo's grading template supplies the output;
+    // {{OUTPUT}} stripped to a static phrase; promptfoo's grading template supplies the output;
     // {{output}} would render EMPTY in assert values (test-vars-only context)
     expect(String(assertion.value)).toContain("the output above");
     expect(String(assertion.value)).not.toContain("{{OUTPUT}}");
@@ -98,13 +98,13 @@ describe("emitPromptfooConfig", () => {
     const { yaml } = emitPromptfooConfig(makePanel());
     const config = parse(yaml) as { prompts: string[]; providers: { config: { url: string } }[] };
     expect(config.prompts).toEqual(["{{TRANSCRIPT}}"]);
-    expect(config.providers[0]!.config.url).toContain("{{ env.SUT_URL | default(");
-    expect(yaml).not.toContain("${SUT_URL");
+    expect(config.providers[0]!.config.url).toContain("{{ env.TARGET_URL | default(");
+    expect(yaml).not.toContain("${TARGET_URL");
   });
 
-  it("references the SUT via env var, never a vendor string", () => {
+  it("references the target via env var, never a vendor string", () => {
     const { yaml } = emitPromptfooConfig(makePanel());
-    expect(yaml).toContain("SUT_URL");
+    expect(yaml).toContain("TARGET_URL");
     expect(yaml).not.toMatch(/fireworks|openai\.com|anthropic/i);
   });
 

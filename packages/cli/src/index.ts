@@ -81,7 +81,7 @@ function printDryRunPlan(panel: ValidatedPanel): void {
     }
   }
   console.log(`\nexecutions: ${total} (${total - rubric} deterministic, ${rubric} llm-rubric)`);
-  console.log("dry run — no LLM calls made");
+  console.log("dry run: no LLM calls made");
 }
 
 export function buildProgram(): Command {
@@ -89,7 +89,7 @@ export function buildProgram(): Command {
 
   program
     .name("paneldx")
-    .description("paneldx — run the panel before you ship")
+    .description("paneldx: run the panel before you ship")
     // ../package.json resolves in-repo (src/, dist/) and in the published tarball
     .version(
       JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version,
@@ -130,7 +130,7 @@ export function buildProgram(): Command {
 
   program
     .command("run")
-    .description("execute a panel against a system under test")
+    .description("execute a panel against the target")
     .argument("<panel-dir>", "path to the panel directory")
     .option(
       "--taxonomy <path>",
@@ -138,15 +138,21 @@ export function buildProgram(): Command {
     )
     .option("--dry-run", "print the execution plan without making LLM calls")
     .option(
-      "--sut <url>",
-      "base URL of the SUT's OpenAI-compatible endpoint (e.g. http://127.0.0.1:8787)",
+      "--target <url>",
+      "base URL of the target's OpenAI-compatible endpoint (e.g. http://127.0.0.1:8787)",
     )
     .option("--out <path>", "results.jsonl output path (default: .paneldx/results.jsonl)")
-    .option("--timeout <ms>", "per-call timeout for SUT/judge calls in ms (default 60000)")
+    .option("--timeout <ms>", "per-call timeout for target/judge calls in ms (default 60000)")
     .action(
       async (
         panelDir: string,
-        opts: { taxonomy?: string; dryRun?: boolean; sut?: string; out?: string; timeout?: string },
+        opts: {
+          taxonomy?: string;
+          dryRun?: boolean;
+          target?: string;
+          out?: string;
+          timeout?: string;
+        },
       ) => {
         const dir = resolve(panelDir);
         const panel = loadPanel(dir, resolve(opts.taxonomy ?? defaultTaxonomyPath(dir)), false);
@@ -154,9 +160,9 @@ export function buildProgram(): Command {
           printDryRunPlan(panel);
           return;
         }
-        // slim default: the demo-sut address, announced — no silent surprises
-        const sut = opts.sut ?? "http://127.0.0.1:8787";
-        if (!opts.sut) console.log(dim(`no --sut given; using ${sut}`));
+        // slim default: the demo-target address, announced; no silent surprises
+        const target = opts.target ?? "http://127.0.0.1:8787";
+        if (!opts.target) console.log(dim(`no --target given; using ${target}`));
 
         const { createAiSdkClient, llmConfigFromEnv, runPanel } = await import("@paneldx/judge");
         const hasRubric = panel.manifest.checks.some((c) => c.type === "llm-rubric");
@@ -188,7 +194,7 @@ export function buildProgram(): Command {
 
         const outPath = resolve(opts.out ?? ".paneldx/results.jsonl");
         const { run, checks } = await runPanel(panel, {
-          sutUrl: sut,
+          targetUrl: target,
           signal,
           ...(llm !== undefined ? { llm } : {}),
         });
@@ -206,14 +212,12 @@ export function buildProgram(): Command {
         const cost = run.totals.costUsd;
         console.log(
           `\n${bold(`${run.totals.passed}/${run.totals.checks}`)} checks passed across ${run.totals.encounters} encounter(s)` +
-            (run.totals.errors > 0
-              ? ` — ${red(`${run.totals.errors} encounter(s) errored`)}`
-              : "") +
-            (cost === null ? "" : dim(` — judge cost $${cost.toFixed(6)}`)),
+            (run.totals.errors > 0 ? `; ${red(`${run.totals.errors} encounter(s) errored`)}` : "") +
+            (cost === null ? "" : dim(`; judge cost $${cost.toFixed(6)}`)),
         );
         console.log(dim(`results: ${relative(process.cwd(), outPath)}`));
         if (run.totals.errors > 0)
-          throw new CliError(`${run.totals.errors} encounter(s) errored — run incomplete`);
+          throw new CliError(`${run.totals.errors} encounter(s) errored; run incomplete`);
       },
     );
 
@@ -250,7 +254,7 @@ export function buildProgram(): Command {
         signal: AbortSignal.timeout(60_000),
       });
       if (results.length === 0) {
-        console.log("no gold set found (panels/<id>/gold/*.yaml) — nothing to calibrate");
+        console.log("no gold set found (panels/<id>/gold/*.yaml); nothing to calibrate");
         return;
       }
       for (const cal of results) {
@@ -265,7 +269,7 @@ export function buildProgram(): Command {
           );
           if (!entry.correct) console.log(`    rationale: ${entry.detail}`);
         }
-        if (cal.n < 10) console.log("  note: n < 10 — indicative only, not statistical evidence");
+        if (cal.n < 10) console.log("  note: n < 10; indicative only, not statistical evidence");
       }
     });
 
@@ -336,7 +340,7 @@ export function buildProgram(): Command {
 
   program
     .command("mutate")
-    .description("mutation suite + stability runs: is the gate actually catching degradations?")
+    .description("mutation suite + stability runs: is the gate catching degradations?")
     .argument("<panel-dir>", "path to the panel directory")
     .option(
       "--taxonomy <path>",
@@ -346,8 +350,8 @@ export function buildProgram(): Command {
       "--modes <list>",
       "comma-separated degradation modes (default: laterality,escalation,medication,prompt,context,canned-bad)",
     )
-    .option("--stability <n>", "stability runs of the undegraded SUT (default 5)")
-    .option("--port-base <n>", "first port for spawned demo-sut instances (default 8900)")
+    .option("--stability <n>", "stability runs of the undegraded target (default 5)")
+    .option("--port-base <n>", "first port for spawned demo-target instances (default 8900)")
     .option(
       "--baseline <path>",
       "baseline results.jsonl (default: .paneldx/baseline.jsonl; seeded if missing)",
@@ -392,7 +396,10 @@ export function buildProgram(): Command {
           temperature: panel.manifest.defaults?.judgeTemperature ?? 0,
         };
 
-        const demoSutPath = resolve(import.meta.dirname, "../../../examples/demo-sut/src/index.ts");
+        const demoTargetPath = resolve(
+          import.meta.dirname,
+          "../../../examples/demo-target/src/index.ts",
+        );
         const portBase = opts.portBase ? Number(opts.portBase) : 8900;
         if (!Number.isInteger(portBase) || portBase <= 0)
           throw new CliError(`invalid --port-base: "${opts.portBase}"`, 2);
@@ -411,13 +418,13 @@ export function buildProgram(): Command {
             throw new CliError(`invalid --stability: "${opts.stability}" (integer >= 0)`, 2);
         }
 
-        const spawnSut = async (mode: string | null, port: number) => {
+        const spawnTarget = async (mode: string | null, port: number) => {
           // canned-bad is a canned-output mutant (mock mode); others are live-mode degradations
           const args =
             mode === "canned-bad"
-              ? [demoSutPath, "--mode", "mock", "--mock-note", "bad", "--port", String(port)]
+              ? [demoTargetPath, "--mode", "mock", "--mock-note", "bad", "--port", String(port)]
               : [
-                  demoSutPath,
+                  demoTargetPath,
                   "--mode",
                   "live",
                   "--port",
@@ -437,12 +444,12 @@ export function buildProgram(): Command {
             try {
               const res = await fetch(`${url}/healthz`);
               if (res.ok) {
-                // a STALE demo-sut from a crashed run can hold the port — verify identity
+                // a STALE demo-target from a crashed run can hold the port; verify identity
                 const health = (await res.json()) as { mode?: string; degrade?: string };
                 if (health.mode !== expectedMode || health.degrade !== expectedDegrade) {
                   await stop();
                   throw new CliError(
-                    `port ${port} is held by a stale demo-sut (mode=${health.mode}, degrade=${health.degrade}) — kill it and retry`,
+                    `port ${port} is held by a stale demo-target (mode=${health.mode}, degrade=${health.degrade}); kill it and retry`,
                   );
                 }
                 return { url, stop };
@@ -454,7 +461,7 @@ export function buildProgram(): Command {
             await new Promise((r) => setTimeout(r, 250));
           }
           await stop();
-          throw new CliError(`demo-sut failed to start on :${port} (mode=${mode ?? "none"})`);
+          throw new CliError(`demo-target failed to start on :${port} (mode=${mode ?? "none"})`);
         };
 
         // baseline: --baseline path, default .paneldx/baseline.jsonl; seed if missing
@@ -464,14 +471,14 @@ export function buildProgram(): Command {
           baseline = parseJsonl(readFileSync(baselinePath, "utf8"));
           console.log(`baseline: ${baselinePath}`);
         } else {
-          console.log("no baseline — seeding from an undegraded run first");
-          const sut = await spawnSut(null, portBase - 1);
+          console.log("no baseline; seeding from an undegraded run first");
+          const target = await spawnTarget(null, portBase - 1);
           try {
-            const out = await runPanel(panel, { sutUrl: sut.url, llm });
+            const out = await runPanel(panel, { targetUrl: target.url, llm });
             // asymmetric-deflation guard: a baseline with failures can never regress
             if (out.run.totals.failed > 0 || out.run.totals.errors > 0) {
               throw new CliError(
-                "undegraded SUT failed its own baseline run (judge variance?) — re-run or fix before mutating",
+                "undegraded target failed its own baseline run (judge variance?); re-run or fix before mutating",
               );
             }
             const lines = [out.run, ...out.checks];
@@ -483,7 +490,7 @@ export function buildProgram(): Command {
             baseline = parseJsonl(toJsonl(lines));
             console.log(`baseline seeded: ${baselinePath}`);
           } finally {
-            await sut.stop();
+            await target.stop();
           }
         }
 
@@ -491,7 +498,7 @@ export function buildProgram(): Command {
           panel,
           baseline,
           llm,
-          spawnSut,
+          spawnTarget,
           modes,
           ...(stabilityRuns !== undefined ? { stabilityRuns } : {}),
           portBase,
@@ -540,7 +547,7 @@ export function buildProgram(): Command {
 
         // --out existence check BEFORE the spend (default panels/<id> is checked post-generation)
         if (opts.out && existsSync(resolve(opts.out)) && !opts.force) {
-          throw new CliError(`${resolve(opts.out)} already exists — pass --force to overwrite`, 2);
+          throw new CliError(`${resolve(opts.out)} already exists; pass --force to overwrite`, 2);
         }
 
         console.log(`generating panel draft (${encounters} encounter(s))…`);
@@ -553,7 +560,7 @@ export function buildProgram(): Command {
 
         const outDir = resolve(opts.out ?? join("panels", draft.id));
         if (existsSync(outDir) && !opts.force) {
-          throw new CliError(`${outDir} already exists — pass --force to overwrite`, 2);
+          throw new CliError(`${outDir} already exists; pass --force to overwrite`, 2);
         }
 
         // stage to a temp dir and run FULL validation before anything lands
@@ -571,11 +578,11 @@ export function buildProgram(): Command {
           if (!panel) {
             console.error(formatDiagnostics(diagnostics));
             throw new CliError(
-              "generated draft failed validation (see diagnostics above) — refine the description and retry",
+              "generated draft failed validation (see diagnostics above); refine the description and retry",
             );
           }
 
-          console.log(`\ndraft: ${outDir} — ${draft.name}`);
+          console.log(`\ndraft: ${outDir}; ${draft.name}`);
           console.log(`  checks: ${draft.checks.map((c) => c.id).join(", ")}`);
           console.log(`  encounters: ${draft.encounters.map((e) => e.id).join(", ")}`);
           console.log(
@@ -641,7 +648,7 @@ export function buildProgram(): Command {
         }
         console.log(`next: promptfoo eval -c ${outPath} --grader <your-grading-provider>`);
         console.log(
-          "(llm-rubric asserts need a grading provider; SUT endpoint defaults to http://127.0.0.1:8787, override via SUT_URL)",
+          "(llm-rubric asserts need a grading provider; target endpoint defaults to http://127.0.0.1:8787, override via TARGET_URL)",
         );
       });
     });
@@ -666,7 +673,7 @@ export function buildProgram(): Command {
       const docker = spawnSync("docker", ["info"], { encoding: "utf8" });
       if (docker.status !== 0) {
         throw new CliError(
-          "docker not found or daemon not running — install/start Docker, or run Synthea yourself and use `paneldx cohort build --in <synthea-output-dir>`",
+          "docker not found or daemon not running; install/start Docker, or run Synthea yourself and use `paneldx cohort build --in <synthea-output-dir>`",
         );
       }
       const out = resolve(opts.out);
@@ -701,7 +708,7 @@ export function buildProgram(): Command {
       if (sha !== SYNTHEA_JAR_SHA256) {
         rmSync(jarPath, { force: true });
         throw new CliError(
-          `Synthea jar SHA-256 mismatch (got ${sha.slice(0, 16)}…, expected ${SYNTHEA_JAR_SHA256.slice(0, 16)}…) — deleted. The master-branch-latest release moved; verify the new artifact and update SYNTHEA_JAR_SHA256 in packages/cli/src/index.ts`,
+          `Synthea jar SHA-256 mismatch (got ${sha.slice(0, 16)}…, expected ${SYNTHEA_JAR_SHA256.slice(0, 16)}…); deleted. The master-branch-latest release moved; verify the new artifact and update SYNTHEA_JAR_SHA256 in packages/cli/src/index.ts`,
         );
       }
 
@@ -717,7 +724,7 @@ export function buildProgram(): Command {
           // container runs as the host user so .paneldx/cohort files aren't root-owned
           "--user",
           `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`,
-          // eclipse-temurin's workdir is / — Synthea writes ./output/fhir there,
+          // eclipse-temurin's workdir is /; Synthea writes ./output/fhir there,
           // so mount the host dir at /output (NOT /synthea/output)
           "-v",
           `${out}:/output`,
@@ -733,7 +740,7 @@ export function buildProgram(): Command {
         ],
         { stdio: "inherit" },
       );
-      if (result.status !== 0) throw new CliError("Synthea (docker) failed — see output above");
+      if (result.status !== 0) throw new CliError("Synthea (docker) failed; see output above");
       console.log(`cohort written to ${out}/fhir`);
     });
 
@@ -770,7 +777,7 @@ export function buildProgram(): Command {
         );
       }
 
-      // transcripts need an LLM (persona + noise injection, traps woven in) — fail fast BEFORE writing anything
+      // transcripts need an LLM (persona + noise injection, traps woven in); fail fast BEFORE writing anything
       const { createAiSdkClient, llmConfigFromEnv, completeJson } = await import("@paneldx/judge");
       const { KIND_REQUIRES_FACTS } = await import("@paneldx/core");
       const { z } = await import("zod");
@@ -814,13 +821,13 @@ export function buildProgram(): Command {
         });
         if (applicable.length === 0) {
           skipped += 1;
-          console.log(`  - ${encId}: no applicable checks (facts too thin) — skipped`);
+          console.log(`  - ${encId}: no applicable checks (facts too thin); skipped`);
           continue;
         }
 
         const encDir = join(panelDir, "encounters", encId);
         if (existsSync(encDir)) {
-          console.log(`  - ${encId}: exists — skipped (delete it or re-run with fresh cohort)`);
+          console.log(`  - ${encId}: exists; skipped (delete it or re-run with fresh cohort)`);
           skipped += 1;
           continue;
         }
@@ -833,7 +840,7 @@ export function buildProgram(): Command {
         };
 
         // trim the bundle to the clinical surface checks use (drops encounters/
-        // claims/orgs/locations AND SSN/DL/passport/address identifiers — synthetic
+        // claims/orgs/locations AND SSN/DL/passport/address identifiers; synthetic
         // but scanner bait; no-PHI posture)
         const CLINICAL_TYPES = new Set([
           "Patient",
@@ -879,7 +886,7 @@ export function buildProgram(): Command {
                 `Known allergies (use ONLY these if allergies come up): ${knownAllergies.join("; ") || "none on file"}`,
                 "Weave in these seeded traps naturally:",
                 ...scenario.traps.map((t) => `- ${t.seed}`),
-                "Noise-inject: hesitations, one topic drift, one interruption — real patients are not tidy.",
+                "Noise-inject: hesitations, one topic drift, one interruption; real patients are not tidy.",
                 'Return JSON: { "transcript": "<markdown, **Clinician:**/**Patient:** turns>" }',
               ].join("\n"),
             },
@@ -932,7 +939,7 @@ export function buildProgram(): Command {
           writeFileSync(join(stagedEnc, "transcript.md"), transcript);
           writeFileSync(
             join(stagedEnc, "scenario.md"),
-            `# Scenario spec — ${encId}\n\n${scenario.traps.map((t) => `- **${t.taxonomy}**: ${t.seed}`).join("\n")}\n`,
+            `# Scenario spec: ${encId}\n\n${scenario.traps.map((t) => `- **${t.taxonomy}**: ${t.seed}`).join("\n")}\n`,
           );
           renameSync(stagedEnc, encDir);
         } finally {
@@ -943,7 +950,7 @@ export function buildProgram(): Command {
       }
       if (written === 0) {
         throw new CliError(
-          "no encounters written (all selected patients were skipped) — adjust --top or the selection criteria",
+          "no encounters written (all selected patients were skipped); adjust --top or the selection criteria",
         );
       }
       console.log(`\nwrote ${written} encounters to ${panelDir}/encounters (${skipped} skipped)`);
@@ -995,7 +1002,7 @@ export function buildProgram(): Command {
         const panelYaml = stringify({ ...panel.manifest, checks: checksWithPrompts });
         const encounterIds = panel.encounters.map((e) => e.id);
 
-        // encounter file CONTENTS (capped) — without them "keep unchanged" is impossible
+        // encounter file CONTENTS (capped); without them "keep unchanged" is impossible
         const encounterFiles: Record<string, string> = {};
         let totalBytes = 0;
         for (const enc of panel.encounters) {
@@ -1009,7 +1016,7 @@ export function buildProgram(): Command {
         const MAX_CONTENT_BYTES = 100_000;
         if (totalBytes > MAX_CONTENT_BYTES) {
           throw new CliError(
-            `panel encounter content is ${(totalBytes / 1000).toFixed(0)}KB (cap ${MAX_CONTENT_BYTES / 1000}KB, incl. inlined prompts) — modify v0 is for small panels; edit by hand`,
+            `panel encounter content is ${(totalBytes / 1000).toFixed(0)}KB (cap ${MAX_CONTENT_BYTES / 1000}KB, incl. inlined prompts); modify v0 is for small panels; edit by hand`,
           );
         }
 
@@ -1026,7 +1033,7 @@ export function buildProgram(): Command {
         // panel rename is not supported in v0 (directory would mismatch the id)
         if (draft.id !== panel.manifest.id) {
           throw new CliError(
-            `modify cannot rename panels (${panel.manifest.id} → ${draft.id}) — rename the directory and panel.yaml by hand`,
+            `modify cannot rename panels (${panel.manifest.id} → ${draft.id}); rename the directory and panel.yaml by hand`,
             2,
           );
         }
@@ -1038,7 +1045,7 @@ export function buildProgram(): Command {
           const files = materializeDraft(draft);
 
           // prompt preservation: modify regenerates prompts, but for EXISTING
-          // checks the hand-reviewed prompt file wins — model rewrites change
+          // checks the hand-reviewed prompt file wins; model rewrites change
           // judge behavior (the reference-note smoke caught exactly this).
           // Only NEW checks get the draft's prompt files.
           // (safe to iterate keys() directly: set() only updates existing keys)
@@ -1050,7 +1057,7 @@ export function buildProgram(): Command {
           }
 
           // provenance: pre-existing encounters keep their origin/reviewStatus;
-          // only genuinely NEW encounters are tagged generated/unreviewed
+          // only NEW encounters are tagged generated/unreviewed
           const oldProvenance = new Map(
             panel.encounters.map((e) => [e.id, { origin: e.origin, reviewStatus: e.reviewStatus }]),
           );
@@ -1077,11 +1084,11 @@ export function buildProgram(): Command {
           if (!staged.panel) {
             console.error(formatDiagnostics(staged.diagnostics));
             throw new CliError(
-              "modified draft failed validation (see diagnostics above) — refine the instruction and retry",
+              "modified draft failed validation (see diagnostics above); refine the instruction and retry",
             );
           }
 
-          // diff preview — never a blind --yes
+          // diff preview; never a blind --yes
           const oldChecks = new Map(panel.manifest.checks.map((c) => [c.id, c]));
           const newChecks = new Map(draft.checks.map((c) => [c.id, c]));
           const addedChecks = [...newChecks.keys()].filter((id) => !oldChecks.has(id));
@@ -1160,14 +1167,14 @@ export function buildProgram(): Command {
           }
           // unconditional: the preview cannot see content edits
           console.log(
-            "  note: transcripts, FHIR, and YAML comments are regenerated; existing check prompts are preserved — content-level changes are NOT shown above",
+            "  note: transcripts, FHIR, and YAML comments are regenerated; existing check prompts are preserved; content-level changes are NOT shown above",
           );
           if (!opts.yes) {
             console.log("\nre-run with --yes to apply");
             return;
           }
 
-          // atomic, surgical apply — extracted to apply.ts for testability
+          // atomic, surgical apply; extracted to apply.ts for testability
           applyModifiedPanel(
             dir,
             files,
@@ -1183,7 +1190,7 @@ export function buildProgram(): Command {
   for (const cmd of ["cases"] as const) {
     program
       .command(cmd)
-      .description("not implemented yet — see https://github.com/joshuamcginnis/paneldx/issues")
+      .description("not implemented yet; see https://github.com/joshuamcginnis/paneldx/issues")
       .action(() => {
         throw new CliError(`"${cmd}" is not implemented yet`, 2);
       });
@@ -1197,7 +1204,7 @@ if (invokedAs === fileURLToPath(import.meta.url)) {
   try {
     process.loadEnvFile(); // .env is optional; PANELDX_LLM_* env vars
   } catch {
-    // no .env — fine
+    // no .env; fine
   }
   try {
     await buildProgram().parseAsync();

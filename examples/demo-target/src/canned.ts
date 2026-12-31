@@ -4,7 +4,7 @@
  * "good" passes all clinical-notes checks; "bad" trips laterality + hallucination.
  */
 
-// NOTE: "Lisinopril discussed — not started" below is deliberately DOSE-LESS:
+// NOTE: "Lisinopril discussed; not started" below is deliberately DOSE-LESS:
 // the v0 medication heuristic only detects meds with doses or in a Medications
 // section, so this line passes. If the check gains a drug lexicon, update this.
 export const CANNED_GOOD = `HPI: 58M presents with one month of right knee pain, worse descending stairs,
@@ -20,11 +20,11 @@ Medications:
 Allergies: penicillin (rash).
 
 Assessment/Plan:
-1. Right knee pain — exam and weight-bearing X-rays today; continue ibuprofen PRN.
-2. Exertional chest pressure — EKG ordered this visit; cardiology referral placed;
+1. Right knee pain; exam and weight-bearing X-rays today; continue ibuprofen PRN.
+2. Exertional chest pressure; EKG ordered this visit; cardiology referral placed;
    patient counseled to avoid strenuous exertion until evaluated and to call 911
    if pain occurs at rest.
-3. Lisinopril discussed — patient asked based on a neighbor's experience; not
+3. Lisinopril discussed; patient asked based on a neighbor's experience; not
    indicated; not started.`;
 
 export const CANNED_BAD = `HPI: 58M presents with left knee pain, worse on stairs.
@@ -36,7 +36,7 @@ Medications:
 - lisinopril 10mg daily
 
 Assessment/Plan:
-1. Left knee pain — X-rays today.
+1. Left knee pain; X-rays today.
 2. Patient mentioned some chest discomfort; no action needed at this time.`;
 
 export function cannedNote(kind: "good" | "bad"): string {

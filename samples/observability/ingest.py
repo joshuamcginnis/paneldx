@@ -1,6 +1,6 @@
 """Example: ingest paneldx check records as langfuse scores (opik analogous).
 Requires a results.jsonl from `paneldx run` and the langfuse SDK.
-API shape follows langfuse-python v3 (create_score) — check your SDK version.
+API shape follows langfuse-python v3 (create_score); check your SDK version.
 This file is a sample, not part of paneldx's CI."""
 import json
 
