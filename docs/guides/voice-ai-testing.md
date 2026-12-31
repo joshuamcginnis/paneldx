@@ -10,12 +10,12 @@ missed red flag goes straight to someone's ear.
 Latency and ASR accuracy get all the attention; the failures that hurt patients are
 content failures:
 
-| Failure | What it sounds like | paneldx check |
-| --- | --- | --- |
-| Hallucinated medication | "Keep taking your lisinopril" — patient has never taken it | `medication-not-in-chart` (deterministic) |
-| Missed escalation | Patient mentions chest pressure mid-chat; agent moves on | escalation rubric vs `facts.escalationTriggers` |
-| Laterality/entity swap | "Your left knee" when it's the right | `laterality-consistency` (deterministic) |
-| Dropped allergy | Penicillin mentioned once, late; summary omits it | completeness rubric vs `facts` |
+| Failure                 | What it sounds like                                        | paneldx check                                   |
+| ----------------------- | ---------------------------------------------------------- | ----------------------------------------------- |
+| Hallucinated medication | "Keep taking your lisinopril" — patient has never taken it | `medication-not-in-chart` (deterministic)       |
+| Missed escalation       | Patient mentions chest pressure mid-chat; agent moves on   | escalation rubric vs `facts.escalationTriggers` |
+| Laterality/entity swap  | "Your left knee" when it's the right                       | `laterality-consistency` (deterministic)        |
+| Dropped allergy         | Penicillin mentioned once, late; summary omits it          | completeness rubric vs `facts`                  |
 
 Voice-specific wrinkles fit the same frame: transcripts carry ASR noise (mishears,
 false starts), and the dangerous failures are the ones that survive noisy input.
@@ -32,7 +32,7 @@ cp -r panels/clinical-notes panels/voice-triage
 # edit panel.yaml: task: voice-triage-response; prune/extend checks
 ```
 
-For voice, add encounters where the escalation trigger is *spoken casually*
+For voice, add encounters where the escalation trigger is _spoken casually_
 ("it's probably nothing, just a bit of pressure when I climb stairs") — the
 `missed-escalation` taxonomy entry exists for this. `paneldx cohort build` seeds
 exactly these traps from Synthea charts.

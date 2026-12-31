@@ -24,21 +24,21 @@ The clinical content failures you gate on — hallucinated meds, missed escalati
 laterality swaps, dropped allergies — are **structural**, not patient-specific.
 A Synthea chart with 6 medications and a bee-venom allergy exercises exactly the
 same model behavior as a real one, with none of the legal surface. paneldx's
-`cohort` pipeline exists to make synthetic fixtures *rich*: polypharmacy,
+`cohort` pipeline exists to make synthetic fixtures _rich_: polypharmacy,
 look-alike med pairs, bilateral histories, red-flag terms — selected for
 evaluative value, with traps seeded from the failure taxonomy.
 
 ## The judge endpoint question
 
-"But the judge model sees the fixtures" — yes, and that's fine *because they're
-synthetic*. No PHI leaves your boundary when the fixtures contain none. Your
+"But the judge model sees the fixtures" — yes, and that's fine _because they're
+synthetic_. No PHI leaves your boundary when the fixtures contain none. Your
 `PANELDX_LLM_*` endpoint choice is then a cost/quality decision, not a compliance
 one. (If your SUT itself touches real PHI, that's your production boundary —
 the eval harness just never joins it.)
 
 ## Checking redaction as a behavior
 
-If your product *redacts* PHI (e.g. scrubbing notes before an external API), that
+If your product _redacts_ PHI (e.g. scrubbing notes before an external API), that
 behavior is itself evaluable: synthetic encounters can carry synthetic identifiers
 (MRN patterns, synthetic SSNs, dates of birth), with a deterministic check that
 the SUT's output contains none of them. You get a regression gate on redaction

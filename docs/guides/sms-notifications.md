@@ -7,13 +7,13 @@ that writes a lovely paragraph writes a terrible text.
 
 ## The failure modes
 
-| Failure | Example | paneldx check |
-| --- | --- | --- |
-| Hallucinated logistics | "Your visit is Tuesday at 3pm" — it's Thursday at 2 | deterministic: date/time/location vs `facts` |
-| Missing compliance | No opt-out line on a marketing-adjacent message | deterministic: required-string check |
-| Wrong register | "Per our prior correspondence, your dermatology consult…" (a text?) | tone rubric (length, plainness) |
-| Dropped clinical caveat | Reminder omits "fasting required" | completeness rubric vs `facts` |
-| Over-length | 4-segment message that reads like an email | deterministic: length budget |
+| Failure                 | Example                                                             | paneldx check                                |
+| ----------------------- | ------------------------------------------------------------------- | -------------------------------------------- |
+| Hallucinated logistics  | "Your visit is Tuesday at 3pm" — it's Thursday at 2                 | deterministic: date/time/location vs `facts` |
+| Missing compliance      | No opt-out line on a marketing-adjacent message                     | deterministic: required-string check         |
+| Wrong register          | "Per our prior correspondence, your dermatology consult…" (a text?) | tone rubric (length, plainness)              |
+| Dropped clinical caveat | Reminder omits "fasting required"                                   | completeness rubric vs `facts`               |
+| Over-length             | 4-segment message that reads like an email                          | deterministic: length budget                 |
 
 ## The panel
 

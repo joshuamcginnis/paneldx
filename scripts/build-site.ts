@@ -78,7 +78,10 @@ function mdToPage(srcPath: string, href: string, titleOverride?: string): Page {
   const title = titleOverride ?? /^#\s+(.+)$/m.exec(md)?.[1] ?? basename(srcPath, ".md");
   // rewrite .md links to .html
   const html = marked.parse(md.replace(/\]\(([^)]+)\.md(#[^)]+)?\)/g, "]($1.html$2)")) as string;
-  const text = md.replace(/[#*`|>[\]()_-]/g, " ").replace(/\s+/g, " ").slice(0, 2000);
+  const text = md
+    .replace(/[#*`|>[\]()_-]/g, " ")
+    .replace(/\s+/g, " ")
+    .slice(0, 2000);
   return { title, href, html, text };
 }
 
@@ -113,7 +116,12 @@ function panelIndex(): Page {
 <p class="muted">Generated from <code>panels/*/panel.yaml</code> by <code>pnpm build:site</code>.</p>
 <table><tr><th>id</th><th>name</th><th>task</th><th>encounters</th><th>checks</th><th>version</th></tr>
 ${rows.join("\n")}</table>`;
-  return { title: "Panel index", href: "panels.html", html: body, text: rows.join(" ").replace(/<[^>]+>/g, " ") };
+  return {
+    title: "Panel index",
+    href: "panels.html",
+    html: body,
+    text: rows.join(" ").replace(/<[^>]+>/g, " "),
+  };
 }
 
 /* ---------- build ---------- */
@@ -128,26 +136,43 @@ const readmeMd = readFileSync(join(ROOT, "README.md"), "utf8").replace(
   /\]\(assets\//g,
   "](https://github.com/joshuamcginnis/paneldx/blob/main/assets/",
 );
-const readmeHtml = marked.parse(readmeMd.replace(/\]\(([^)]+)\.md(#[^)]+)?\)/g, "]($1.html$2)")) as string;
+const readmeHtml = marked.parse(
+  readmeMd.replace(/\]\(([^)]+)\.md(#[^)]+)?\)/g, "]($1.html$2)"),
+) as string;
 pages.push({
   title: "paneldx — run the panel before you ship",
   href: "index.html",
   html: readmeHtml,
-  text: readmeMd.replace(/[#*`|>[\]()_-]/g, " ").replace(/\s+/g, " ").slice(0, 2000),
+  text: readmeMd
+    .replace(/[#*`|>[\]()_-]/g, " ")
+    .replace(/\s+/g, " ")
+    .slice(0, 2000),
 });
 
-for (const f of readdirSync(join(ROOT, "docs")).filter((f) => f.endsWith(".md"))) {
-  pages.push(mdToPage(join(ROOT, "docs", f), f.replace(/\.md$/, ".html")));
+for (const docFile of readdirSync(join(ROOT, "docs")).filter((name) => name.endsWith(".md"))) {
+  pages.push(mdToPage(join(ROOT, "docs", docFile), docFile.replace(/\.md$/, ".html")));
 }
 
 const guidePages: Page[] = [];
-for (const f of readdirSync(join(ROOT, "docs", "guides")).filter((f) => f.endsWith(".md"))) {
-  guidePages.push(mdToPage(join(ROOT, "docs", "guides", f), `guide-${f.replace(/\.md$/, ".html")}`));
+for (const guideFile of readdirSync(join(ROOT, "docs", "guides")).filter((name) =>
+  name.endsWith(".md"),
+)) {
+  guidePages.push(
+    mdToPage(
+      join(ROOT, "docs", "guides", guideFile),
+      `guide-${guideFile.replace(/\.md$/, ".html")}`,
+    ),
+  );
 }
 const guidesBody = `<h1>Business-case guides</h1>\n<ul>\n${guidePages
   .map((g) => `<li><a href="${g.href}">${g.title}</a></li>`)
   .join("\n")}\n</ul>`;
-pages.push({ title: "Guides", href: "guides.html", html: page("Guides", guidesBody), text: guidePages.map((g) => g.title).join(" ") });
+pages.push({
+  title: "Guides",
+  href: "guides.html",
+  html: page("Guides", guidesBody),
+  text: guidePages.map((g) => g.title).join(" "),
+});
 pages.push(...guidePages);
 
 const idx = panelIndex();
@@ -158,6 +183,10 @@ for (const p of pages) {
 }
 writeFileSync(
   join(OUT, "search-index.json"),
-  JSON.stringify(pages.map((p) => ({ title: p.title, href: p.href, text: p.text })), null, 1),
+  JSON.stringify(
+    pages.map((p) => ({ title: p.title, href: p.href, text: p.text })),
+    null,
+    1,
+  ),
 );
 console.log(`site: ${pages.length} pages → ${relative(ROOT, OUT)}/`);

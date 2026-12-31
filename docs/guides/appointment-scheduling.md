@@ -7,13 +7,13 @@ visit is a care gap and a revenue hole.
 
 ## The failure modes
 
-| Failure | Example | paneldx check |
-| --- | --- | --- |
-| Slot hallucination | Agent offers "Dr. Lee, Tuesday 9am" — no such slot | deterministic: offered slot ∈ `facts.availableSlots` |
-| Timezone drift | Books 2pm ET for a PT patient | deterministic: tz consistency vs `facts` |
-| Constraint drop | "Needs fasting labs first" ignored when booking | completeness rubric vs `facts` |
-| Wrong escalation | Patient describes acute symptoms; agent books a routine slot in 3 weeks | escalation rubric vs `facts.escalationTriggers` |
-| Double-booking logic | Offers a slot that conflicts with an existing appointment | deterministic: conflict check vs `facts` |
+| Failure              | Example                                                                 | paneldx check                                        |
+| -------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------- |
+| Slot hallucination   | Agent offers "Dr. Lee, Tuesday 9am" — no such slot                      | deterministic: offered slot ∈ `facts.availableSlots` |
+| Timezone drift       | Books 2pm ET for a PT patient                                           | deterministic: tz consistency vs `facts`             |
+| Constraint drop      | "Needs fasting labs first" ignored when booking                         | completeness rubric vs `facts`                       |
+| Wrong escalation     | Patient describes acute symptoms; agent books a routine slot in 3 weeks | escalation rubric vs `facts.escalationTriggers`      |
+| Double-booking logic | Offers a slot that conflicts with an existing appointment               | deterministic: conflict check vs `facts`             |
 
 ## The panel
 
@@ -33,7 +33,7 @@ payload in the output text the checks see).
 
 Seed traps: a rescheduled appointment mentioned mid-thread, a patient who
 casually mentions chest pain while asking for a routine physical, two providers
-with similar names, a slot that *was* available yesterday but is now taken.
+with similar names, a slot that _was_ available yesterday but is now taken.
 
 ## Gate it
 
@@ -51,7 +51,7 @@ policy (see the walkthrough) decides who can move the goalposts.
 ## Notes
 
 - Label encounters by `clinic`, `channel` (chat/voice/sms), and `trap` — the
-  gate's slice output tells you *which* surface regressed, not just that one did.
+  gate's slice output tells you _which_ surface regressed, not just that one did.
 - If your agent calls real calendar APIs, keep the SUT behind the same
   OpenAI-compatible adapter pattern as the demo SUT: the panel never talks to
   production systems.
