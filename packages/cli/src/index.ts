@@ -9,7 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -211,7 +211,7 @@ export function buildProgram(): Command {
               : "") +
             (cost === null ? "" : dim(` — judge cost $${cost.toFixed(6)}`)),
         );
-        console.log(dim(`results: ${outPath}`));
+        console.log(dim(`results: ${relative(process.cwd(), outPath)}`));
         if (run.totals.errors > 0)
           throw new CliError(`${run.totals.errors} encounter(s) errored — run incomplete`);
       },
