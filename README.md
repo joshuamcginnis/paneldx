@@ -152,6 +152,13 @@ modify, cohort, emit. `schemaVersion` and panel versions stay at `0.1.0` until t
 public release; expect drift. Known limits: one emitter (promptfoo), tiny gold sets, and the
 `cases` command is a stub.
 
+## Docs site
+
+`pnpm build:site` generates a static docs site (`site/`, gitignored) from the README,
+`docs/`, the guides, and a panel index generated from `panels/*/panel.yaml` — with
+client-side search. Deployment (GitHub Pages or paneldx.com) is a launch step; the site
+is fully local until then.
+
 ## Layout
 
 - `taxonomy.yaml` — repo-wide failure taxonomy

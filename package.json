@@ -15,15 +15,18 @@
     "emit:schema": "node packages/core/scripts/emit-json-schema.ts",
     "validate:panels": "node packages/cli/src/index.ts validate panels/*",
     "paneldx": "node packages/cli/src/index.ts",
-    "build": "pnpm --filter @paneldx/cli build"
+    "build": "pnpm --filter @paneldx/cli build",
+    "build:site": "node scripts/build-site.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "marked": "^18.4.5",
     "oxfmt": "latest",
     "oxlint": "latest",
     "tsdown": "^0.23.13",
     "typescript": "^5.9.0",
-    "vitest": "^4.0.0"
+    "vitest": "^4.0.0",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": ">=22.18"
