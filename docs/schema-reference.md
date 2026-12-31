@@ -101,7 +101,8 @@ judge to calibrate.
 `packages/core/src/results.ts`. One run = **exactly one `run` header line, first**, followed
 by one `check` line per check execution. `parseJsonl` rejects files missing the header, with
 a header out of position, or with duplicate `encounterId/checkId` records. `gate` diffs two
-of these files; `parseJsonl`/`toJsonl` round-trip them.
+of these files; `parseJsonl`/`toJsonl` round-trip them. Pre-rename runs recorded the target
+URL as `sut`; the parser maps it to `target` so old baselines still diff.
 
 ### run header (`type: "run"`)
 
