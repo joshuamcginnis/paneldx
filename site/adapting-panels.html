@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Adapting panels · paneldx</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        background: #0f172a;
+        color: #e2e8f0;
+        font:
+          16px/1.6 system-ui,
+          -apple-system,
+          sans-serif;
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem;
+      }
+      a {
+        color: #2dd4bf;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      h1,
+      h2,
+      h3 {
+        color: #f8fafc;
+        line-height: 1.25;
+      }
+      h1 {
+        font-size: 1.9rem;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.88em;
+      }
+      code {
+        background: #1e293b;
+        padding: 0.1em 0.35em;
+        border-radius: 4px;
+      }
+      pre {
+        background: #1e293b;
+        padding: 1rem;
+        border-radius: 8px;
+        overflow-x: auto;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #334155;
+        padding: 0.45rem 0.6rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #1e293b;
+      }
+      nav {
+        display: flex;
+        gap: 1rem;
+        align-items: baseline;
+        border-bottom: 1px solid #1e293b;
+        padding-bottom: 1rem;
+        margin-bottom: 2rem;
+        flex-wrap: wrap;
+      }
+      nav .brand {
+        font-family: ui-monospace, Menlo, monospace;
+        font-weight: 700;
+        font-size: 1.15rem;
+        color: #f8fafc;
+      }
+      nav .brand span {
+        color: #2dd4bf;
+      }
+      nav form {
+        margin-left: auto;
+      }
+      #q {
+        background: #1e293b;
+        border: 1px solid #334155;
+        color: #e2e8f0;
+        border-radius: 6px;
+        padding: 0.4rem 0.6rem;
+        width: 14rem;
+      }
+      #results a {
+        display: block;
+        padding: 0.15rem 0;
+      }
+      .muted {
+        color: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <span class="brand">panel<span>dx</span></span>
+      <a href="index.html">home</a>
+      <a href="panels.html">panels</a>
+      <a href="evaluate-a-model-in-a-day.html">walkthrough</a>
+      <a href="guides.html">guides</a>
+      <a href="https://github.com/joshuamcginnis/paneldx">github</a>
+      <form onsubmit="return false;">
+        <input id="q" type="search" placeholder="search docs…" autocomplete="off" />
+      </form>
+    </nav>
+    <div id="results"></div>
+    <h1>Adapting panels</h1>
+    <p>
+      Panels are content: directories of YAML + markdown + JSON that diff and review like code.
+      There is no plugin API and (pre-1.0) no formal <code>extends</code> mechanism — adaptation is
+      copy, edit, generate, or modify. This guide covers the four paths and when to use each.
+    </p>
+    <h2>Path 1 — Copy and edit by hand (full control)</h2>
+    <pre><code class="language-bash">cp -r panels/clinical-notes panels/your-panel-id
+</code></pre>
+    <ol>
+      <li>
+        Edit <code>panel.yaml</code>: new <code>id</code>, <code>name</code>,
+        <code>description</code>, <code>task</code>; keep <code>schemaVersion: 0.1.0</code>.
+      </li>
+      <li>
+        Prune the <code>checks</code> library to what your task needs; write new judge prompts in
+        <code>prompts/</code>.
+      </li>
+      <li>Replace <code>encounters/</code> with your own (see &quot;Encounters&quot; below).</li>
+      <li>
+        <code>pnpm paneldx validate panels/your-panel-id</code> — it catches unknown checks, missing
+        files, missing <code>facts</code>, and bad thresholds before you spend a cent.
+      </li>
+    </ol>
+    <p>
+      Hand-authoring is the right path for your flagship panel: you choose the traps, you control
+      the prose, and <code>origin: hand-authored</code> +
+      <code>reviewStatus: author-reviewed</code> in each <code>encounter.yaml</code> records that
+      provenance.
+    </p>
+    <h2>Path 2 — <code>paneldx generate</code> (cold start)</h2>
+    <pre><code class="language-bash">pnpm paneldx generate &quot;discharge-summary quality: hallucinated follow-ups, \
+  missed pending labs, medication reconciliation omissions&quot;
+</code></pre>
+    <p>
+      You get a validated draft panel — checks, judge prompts, synthetic encounters — staged with a
+      summary preview. Nothing lands without <code>--yes</code>. Treat the output as a
+      <em>draft</em>: the encounters arrive <code>origin: generated</code> /
+      <code>reviewStatus: unreviewed</code>, and the workflow expectation is that you review them
+      before they carry weight. (See <code>panels/chartqa-grounding-med-fidelity/</code> for real
+      generate output.)
+    </p>
+    <h2>Path 3 — <code>paneldx modify</code> (surgical edits)</h2>
+    <pre><code class="language-bash">pnpm paneldx modify panels/your-panel-id &quot;tighten the escalation threshold to 0.99 \
+  and add a Spanish-language encounter&quot;
+</code></pre>
+    <p>
+      Same guardrails as generate: staging, full validation, preview diff, <code>--yes</code> to
+      apply. Two preservation rules matter:
+    </p>
+    <ul>
+      <li>
+        <strong>Existing check prompts are never rewritten</strong> — judge prompts are calibrated
+        artifacts; the draft&#39;s prompt text only lands for <em>new</em> checks.
+      </li>
+      <li>
+        <strong
+          >Existing encounters keep their <code>origin</code>/<code>reviewStatus</code></strong
+        >
+        — only genuinely new encounters are tagged generated/unreviewed.
+      </li>
+    </ul>
+    <p>
+      <code>gold/</code>, READMEs, and unknown files inside kept encounter dirs survive a modify
+      verbatim.
+    </p>
+    <h2>Path 4 — <code>paneldx cohort</code> (synthetic patients at scale)</h2>
+    <p>For encounter volume with realistic chart structure, the Synthea pipeline:</p>
+    <pre><code class="language-bash">pnpm paneldx cohort generate --count 50            # Docker; SHA-256-pinned jar, digest-pinned image
+pnpm paneldx cohort build --in .paneldx/cohort --panel panels/clinical-notes --top 3
+</code></pre>
+    <p>
+      <code>build</code> scores patients for evaluative value (polypharmacy, look-alike med pairs,
+      bilateral history, red-flag terms), seeds taxonomy-mapped traps, generates chart-safe
+      transcripts (no invented conditions/allergies), and writes encounters
+      <code>origin: generated</code>, <code>reviewStatus: unreviewed</code>, each with a
+      <code>scenario.md</code> trap spec. Review them like any generated content; flip
+      <code>reviewStatus</code> as you go.
+    </p>
+    <h2>Encounters: the parts that matter</h2>
+    <p>Each encounter is <code>encounter.yaml</code> + input files:</p>
+    <ul>
+      <li>
+        <strong><code>facts</code></strong> are the ground truth deterministic checks verify against
+        — no judge involved. <code>medicationsInChart</code> and <code>laterality</code> map to the
+        two deterministic kinds; <em>all</em> facts (including <code>escalationTriggers</code>) are
+        also substituted into rubric prompts. Missing facts for an applied deterministic check is a
+        validation error, not a runtime surprise.
+      </li>
+      <li>
+        <strong><code>labels</code></strong> are free-form <code>key: value</code> tags. They&#39;re
+        how <code>gate</code> slices regressions (<code>specialty=orthopedics: 4/4 regressed</code
+        >), so label for the cuts you&#39;ll want at gate time: specialty, language, input_length,
+        trap type.
+      </li>
+      <li>
+        <strong>Per-encounter threshold overrides</strong> (<code>checks: [{id, threshold}]</code>)
+        are for hard gates on specific encounters — e.g. a seeded-trap encounter where anything
+        below 1.0 is a failure.
+      </li>
+    </ul>
+    <h2>Taxonomy: extending the failure vocabulary</h2>
+    <p>
+      Checks reference taxonomy entry ids from the repo-root <code>taxonomy.yaml</code>. Adding an
+      entry is a content change: give it an <code>id</code>, a <code>name</code>, a one-line
+      <code>definition</code>, and an <code>example</code>. Keep entries <em>falsifiable</em> —
+      &quot;note contains a medication absent from the chart&quot; is checkable; &quot;note is low
+      quality&quot; is not. Nine entries cover the common clinical-LLM failure modes; add sparingly.
+    </p>
+    <h2>Conventions that keep panels trustworthy</h2>
+    <ul>
+      <li>
+        <strong>Panels are inputs + expectations only.</strong> Never commit run outputs, baselines,
+        or results into <code>panels/</code> (<code>.paneldx/</code> is gitignored for a reason).
+      </li>
+      <li>
+        <strong>Synthetic data only.</strong> Synthea-derived or LLM-generated; no PHI, ever. If
+        real patient data appears, it&#39;s a security incident (SECURITY.md).
+      </li>
+      <li>
+        <strong>Review status is load-bearing.</strong> <code>unreviewed</code> generated content is
+        fine in a branch; a versioned panel release should be all <code>author-reviewed</code>.
+      </li>
+      <li>
+        <strong>Judge model comes from env</strong>, never panel content —
+        <code>defaults.judgeModel</code> is a name hint only; endpoints and keys are always
+        <code>PANELDX_LLM_*</code>.
+      </li>
+    </ul>
+
+    <script>
+      const box = document.getElementById("q");
+      const out = document.getElementById("results");
+      let idx = [];
+      fetch("search-index.json")
+        .then((r) => r.json())
+        .then((j) => {
+          idx = j;
+        });
+      box?.addEventListener("input", () => {
+        const q = box.value.trim().toLowerCase();
+        if (q.length < 2) {
+          out.innerHTML = "";
+          return;
+        }
+        const hits = idx
+          .filter((p) => (p.title + " " + p.text).toLowerCase().includes(q))
+          .slice(0, 12);
+        out.innerHTML =
+          hits.map((h) => '<a href="' + h.href + '">' + h.title + "</a>").join("") ||
+          '<p class="muted">no matches</p>';
+      });
+    </script>
+  </body>
+</html>

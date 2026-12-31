@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Schema reference · paneldx</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        background: #0f172a;
+        color: #e2e8f0;
+        font:
+          16px/1.6 system-ui,
+          -apple-system,
+          sans-serif;
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem;
+      }
+      a {
+        color: #2dd4bf;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      h1,
+      h2,
+      h3 {
+        color: #f8fafc;
+        line-height: 1.25;
+      }
+      h1 {
+        font-size: 1.9rem;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.88em;
+      }
+      code {
+        background: #1e293b;
+        padding: 0.1em 0.35em;
+        border-radius: 4px;
+      }
+      pre {
+        background: #1e293b;
+        padding: 1rem;
+        border-radius: 8px;
+        overflow-x: auto;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #334155;
+        padding: 0.45rem 0.6rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #1e293b;
+      }
+      nav {
+        display: flex;
+        gap: 1rem;
+        align-items: baseline;
+        border-bottom: 1px solid #1e293b;
+        padding-bottom: 1rem;
+        margin-bottom: 2rem;
+        flex-wrap: wrap;
+      }
+      nav .brand {
+        font-family: ui-monospace, Menlo, monospace;
+        font-weight: 700;
+        font-size: 1.15rem;
+        color: #f8fafc;
+      }
+      nav .brand span {
+        color: #2dd4bf;
+      }
+      nav form {
+        margin-left: auto;
+      }
+      #q {
+        background: #1e293b;
+        border: 1px solid #334155;
+        color: #e2e8f0;
+        border-radius: 6px;
+        padding: 0.4rem 0.6rem;
+        width: 14rem;
+      }
+      #results a {
+        display: block;
+        padding: 0.15rem 0;
+      }
+      .muted {
+        color: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <span class="brand">panel<span>dx</span></span>
+      <a href="index.html">home</a>
+      <a href="panels.html">panels</a>
+      <a href="evaluate-a-model-in-a-day.html">walkthrough</a>
+      <a href="guides.html">guides</a>
+      <a href="https://github.com/joshuamcginnis/paneldx">github</a>
+      <form onsubmit="return false;">
+        <input id="q" type="search" placeholder="search docs…" autocomplete="off" />
+      </form>
+    </nav>
+    <div id="results"></div>
+    <h1>Schema reference</h1>
+    <p>
+      Source of truth: <code>packages/core/src/schema.ts</code> (zod; JSON Schemas in
+      <code>packages/core/schema/</code> are emitted from it and drift-tested). Panels declare
+      <code>schemaVersion</code>; this build supports <code>0.1.0</code> only
+      (<code>SUPPORTED_SCHEMA_VERSIONS</code>). All objects are strict — unknown keys are validation
+      errors. Ids are lowercase kebab-case (<code>^[a-z0-9-]+$</code>); versions are semver.
+    </p>
+    <h2>taxonomy.yaml (repo root)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>version</code></td>
+          <td>semver</td>
+          <td>taxonomy&#39;s own version</td>
+        </tr>
+        <tr>
+          <td><code>entries[]</code></td>
+          <td>array, min 1</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>entries[].id</code></td>
+          <td>id</td>
+          <td>referenced by checks&#39; <code>taxonomy</code> field</td>
+        </tr>
+        <tr>
+          <td><code>entries[].name</code></td>
+          <td>string</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>entries[].definition</code></td>
+          <td>string</td>
+          <td>one line, falsifiable</td>
+        </tr>
+        <tr>
+          <td><code>entries[].example</code></td>
+          <td>string</td>
+          <td>concrete failure instance</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2>panel.yaml — PanelManifest</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Required</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>id</code></td>
+          <td>id</td>
+          <td>✓</td>
+          <td>panel identity</td>
+        </tr>
+        <tr>
+          <td><code>name</code></td>
+          <td>string</td>
+          <td>✓</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>description</code></td>
+          <td>string</td>
+          <td>✓</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>schemaVersion</code></td>
+          <td>semver</td>
+          <td>✓</td>
+          <td>must be supported by the harness</td>
+        </tr>
+        <tr>
+          <td><code>version</code></td>
+          <td>semver</td>
+          <td>✓</td>
+          <td>panel content version (0.1.0 pre-release)</td>
+        </tr>
+        <tr>
+          <td><code>task</code></td>
+          <td>string</td>
+          <td>✓</td>
+          <td>what the SUT is being asked to do</td>
+        </tr>
+        <tr>
+          <td><code>defaults</code></td>
+          <td>object</td>
+          <td></td>
+          <td><code>.partial()</code> — both keys optional</td>
+        </tr>
+        <tr>
+          <td><code>defaults.judgeModel</code></td>
+          <td>string</td>
+          <td></td>
+          <td>model NAME hint only; endpoint/key come from env</td>
+        </tr>
+        <tr>
+          <td><code>defaults.judgeTemperature</code></td>
+          <td>0..2</td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>checks[]</code></td>
+          <td>array, min 1</td>
+          <td>✓</td>
+          <td>the check library encounters subscribe to</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3>checks[] — discriminated on <code>type</code></h3>
+    <p>
+      Common fields: <code>id</code> (id), <code>description</code> (string),
+      <code>taxonomy</code> (id → taxonomy entry), <code>defaultThreshold</code> (0..1; pass =
+      normalized score ≥ threshold).
+    </p>
+    <p>
+      <strong><code>type: deterministic</code></strong>
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>kind</code></td>
+          <td>enum</td>
+          <td>
+            closed registry: <code>medication-not-in-chart</code>,
+            <code>laterality-consistency</code>. New kinds are a core code change
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Deterministic kinds require facts; applying one without its facts is a validation error (<code
+        >KIND_REQUIRES_FACTS</code
+      >
+      in <code>packages/core/src/validate.ts</code>): <code>medication-not-in-chart</code> →
+      <code>facts.medicationsInChart</code>; <code>laterality-consistency</code> →
+      <code>facts.laterality</code>.
+    </p>
+    <p>
+      <strong><code>type: llm-rubric</code></strong>
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Required</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>prompt</code></td>
+          <td>path</td>
+          <td>✓</td>
+          <td>judge prompt file, relative to the panel dir</td>
+        </tr>
+        <tr>
+          <td><code>scoreRange</code></td>
+          <td><code>[min, max]</code></td>
+          <td></td>
+          <td>
+            raw scale the judge returns; default <code>[0, 1]</code>. Normalized as
+            <code>(raw − min) / (max − min)</code>; <code>min &lt; max</code> enforced
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <h2>encounters/&lt;eid&gt;/encounter.yaml — Encounter</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Required</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>id</code></td>
+          <td>id</td>
+          <td>✓</td>
+          <td>convention: matches the directory name (warning, not error)</td>
+        </tr>
+        <tr>
+          <td><code>summary</code></td>
+          <td>string</td>
+          <td>✓</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>labels</code></td>
+          <td>map&lt;string,string&gt;</td>
+          <td></td>
+          <td>free-form; gate slices on these. Default <code>{}</code></td>
+        </tr>
+        <tr>
+          <td><code>inputs.transcript</code></td>
+          <td>path</td>
+          <td>✓</td>
+          <td>relative to the encounter dir</td>
+        </tr>
+        <tr>
+          <td><code>inputs.fhir</code></td>
+          <td>path</td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>inputs.reference</code></td>
+          <td>path</td>
+          <td></td>
+          <td>gold-standard output, used by gold-set entries</td>
+        </tr>
+        <tr>
+          <td><code>facts</code></td>
+          <td>object</td>
+          <td></td>
+          <td>optional; defaults to <code>{}</code> — see below</td>
+        </tr>
+        <tr>
+          <td><code>checks[]</code></td>
+          <td>array, min 1</td>
+          <td>✓</td>
+          <td>
+            <code>[{id, threshold?}]</code> — id must exist in the panel library;
+            <code>threshold</code> overrides <code>defaultThreshold</code> for this encounter
+          </td>
+        </tr>
+        <tr>
+          <td><code>origin</code></td>
+          <td>enum</td>
+          <td>✓</td>
+          <td><code>hand-authored</code> | <code>generated</code></td>
+        </tr>
+        <tr>
+          <td><code>reviewStatus</code></td>
+          <td>enum</td>
+          <td>✓</td>
+          <td><code>unreviewed</code> | <code>author-reviewed</code></td>
+        </tr>
+      </tbody>
+    </table>
+    <h3>facts</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Consumed by</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>medicationsInChart[]</code></td>
+          <td>string[]</td>
+          <td><code>medication-not-in-chart</code>; rubric prompts</td>
+        </tr>
+        <tr>
+          <td><code>laterality.structure</code></td>
+          <td>string</td>
+          <td><code>laterality-consistency</code></td>
+        </tr>
+        <tr>
+          <td><code>laterality.documented</code></td>
+          <td><code>left|right|bilateral|none</code></td>
+          <td>&quot;</td>
+        </tr>
+        <tr>
+          <td><code>laterality.presenting</code></td>
+          <td><code>left|right|bilateral|none</code></td>
+          <td>&quot;</td>
+        </tr>
+        <tr>
+          <td><code>escalationTriggers[]</code></td>
+          <td>string[]</td>
+          <td>rubric prompts (escalation checks)</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2>gold/&lt;checkId&gt;.yaml — GoldSet</h2>
+    <p>
+      One file per rubric check; drives <code>paneldx calibrate</code> (binary classification at the
+      check&#39;s <code>defaultThreshold</code>). Convention: filename is
+      <code>&lt;checkId&gt;.yaml</code> (a mismatch is a validation warning); a gold set targeting a
+      <em>deterministic</em> check is a validation error — there&#39;s no judge to calibrate.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>checkId</code></td>
+          <td>id</td>
+          <td>must match a check in the panel library</td>
+        </tr>
+        <tr>
+          <td><code>entries[]</code></td>
+          <td>array, min 1</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>entries[].id</code></td>
+          <td>id</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>entries[].encounterId</code></td>
+          <td>id</td>
+          <td>encounter the output belongs to</td>
+        </tr>
+        <tr>
+          <td><code>entries[].output</code></td>
+          <td>path</td>
+          <td>expected-output artifact, relative to the panel dir</td>
+        </tr>
+        <tr>
+          <td><code>entries[].expectedVerdict</code></td>
+          <td><code>pass|fail</code></td>
+          <td>author-reviewed ground truth</td>
+        </tr>
+        <tr>
+          <td><code>entries[].rationale</code></td>
+          <td>string</td>
+          <td>why this verdict — the calibration flywheel&#39;s memory</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2>results.jsonl (run output — never committed to panels/)</h2>
+    <p>
+      <code>packages/core/src/results.ts</code>. One run =
+      <strong>exactly one <code>run</code> header line, first</strong>, followed by one
+      <code>check</code> line per check execution. <code>parseJsonl</code> rejects files missing the
+      header, with a header out of position, or with duplicate
+      <code>encounterId/checkId</code> records. <code>gate</code> diffs two of these files;
+      <code>parseJsonl</code>/<code>toJsonl</code> round-trip them.
+    </p>
+    <h3>run header (<code>type: &quot;run&quot;</code>)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>runId</code></td>
+          <td>string</td>
+          <td>uuid; every line carries it (results stay attributable when concatenated)</td>
+        </tr>
+        <tr>
+          <td><code>panelId</code>, <code>panelVersion</code></td>
+          <td>string</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>sut</code></td>
+          <td>string</td>
+          <td>SUT base URL (run-record only — not repeated on check lines)</td>
+        </tr>
+        <tr>
+          <td><code>judgeModel</code></td>
+          <td>string</td>
+          <td>optional</td>
+        </tr>
+        <tr>
+          <td><code>ts</code></td>
+          <td>string</td>
+          <td>run start timestamp</td>
+        </tr>
+        <tr>
+          <td><code>durationMs</code></td>
+          <td>number</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td>
+            <code>totals.encounters</code> / <code>.checks</code> / <code>.passed</code> /
+            <code>.failed</code>
+          </td>
+          <td>int</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>totals.errors</code></td>
+          <td>int</td>
+          <td>encounters whose SUT call errored (their checks are recorded as failed)</td>
+        </tr>
+        <tr>
+          <td><code>totals.costUsd</code></td>
+          <td>number | null</td>
+          <td>judge-model cost only (SUT cost not tracked in v0); null when no prices/usage</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3>check record (<code>type: &quot;check&quot;</code>)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>runId</code>, <code>panelId</code>, <code>panelVersion</code></td>
+          <td>string</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>encounterId</code>, <code>checkId</code></td>
+          <td>id</td>
+          <td>unique pair per run (duplicates are a parse error)</td>
+        </tr>
+        <tr>
+          <td><code>checkType</code></td>
+          <td><code>deterministic|llm-rubric</code></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><code>taxonomy</code></td>
+          <td>id</td>
+          <td>the check&#39;s taxonomy entry</td>
+        </tr>
+        <tr>
+          <td><code>score</code></td>
+          <td>0..1</td>
+          <td>normalized (rubric raw scores via <code>scoreRange</code>)</td>
+        </tr>
+        <tr>
+          <td><code>threshold</code></td>
+          <td>0..1</td>
+          <td>effective threshold (encounter override or check default)</td>
+        </tr>
+        <tr>
+          <td><code>pass</code></td>
+          <td>boolean</td>
+          <td>
+            <code>score &gt;= threshold</code> — computed by the runner, single source of truth
+          </td>
+        </tr>
+        <tr>
+          <td><code>detail</code></td>
+          <td>string</td>
+          <td>judge rationale, or the deterministic rule&#39;s findings</td>
+        </tr>
+        <tr>
+          <td><code>labels</code></td>
+          <td>map&lt;string,string&gt;</td>
+          <td>encounter labels; gate slices on these</td>
+        </tr>
+        <tr>
+          <td><code>rawScore</code></td>
+          <td>number</td>
+          <td>optional — the judge&#39;s unnormalized score</td>
+        </tr>
+        <tr>
+          <td><code>judgeModel</code></td>
+          <td>string</td>
+          <td>optional</td>
+        </tr>
+        <tr>
+          <td><code>usage</code></td>
+          <td><code>{inputTokens, outputTokens}</code> | null</td>
+          <td>optional; rubric checks only, when the endpoint reports it</td>
+        </tr>
+        <tr>
+          <td><code>costUsd</code></td>
+          <td>number | null</td>
+          <td>optional; as above</td>
+        </tr>
+        <tr>
+          <td><code>ts</code></td>
+          <td>string</td>
+          <td>check execution timestamp</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <script>
+      const box = document.getElementById("q");
+      const out = document.getElementById("results");
+      let idx = [];
+      fetch("search-index.json")
+        .then((r) => r.json())
+        .then((j) => {
+          idx = j;
+        });
+      box?.addEventListener("input", () => {
+        const q = box.value.trim().toLowerCase();
+        if (q.length < 2) {
+          out.innerHTML = "";
+          return;
+        }
+        const hits = idx
+          .filter((p) => (p.title + " " + p.text).toLowerCase().includes(q))
+          .slice(0, 12);
+        out.innerHTML =
+          hits.map((h) => '<a href="' + h.href + '">' + h.title + "</a>").join("") ||
+          '<p class="muted">no matches</p>';
+      });
+    </script>
+  </body>
+</html>

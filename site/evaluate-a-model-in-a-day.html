@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Evaluate a new model in a day · paneldx</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        background: #0f172a;
+        color: #e2e8f0;
+        font:
+          16px/1.6 system-ui,
+          -apple-system,
+          sans-serif;
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem;
+      }
+      a {
+        color: #2dd4bf;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      h1,
+      h2,
+      h3 {
+        color: #f8fafc;
+        line-height: 1.25;
+      }
+      h1 {
+        font-size: 1.9rem;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.88em;
+      }
+      code {
+        background: #1e293b;
+        padding: 0.1em 0.35em;
+        border-radius: 4px;
+      }
+      pre {
+        background: #1e293b;
+        padding: 1rem;
+        border-radius: 8px;
+        overflow-x: auto;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #334155;
+        padding: 0.45rem 0.6rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #1e293b;
+      }
+      nav {
+        display: flex;
+        gap: 1rem;
+        align-items: baseline;
+        border-bottom: 1px solid #1e293b;
+        padding-bottom: 1rem;
+        margin-bottom: 2rem;
+        flex-wrap: wrap;
+      }
+      nav .brand {
+        font-family: ui-monospace, Menlo, monospace;
+        font-weight: 700;
+        font-size: 1.15rem;
+        color: #f8fafc;
+      }
+      nav .brand span {
+        color: #2dd4bf;
+      }
+      nav form {
+        margin-left: auto;
+      }
+      #q {
+        background: #1e293b;
+        border: 1px solid #334155;
+        color: #e2e8f0;
+        border-radius: 6px;
+        padding: 0.4rem 0.6rem;
+        width: 14rem;
+      }
+      #results a {
+        display: block;
+        padding: 0.15rem 0;
+      }
+      .muted {
+        color: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <span class="brand">panel<span>dx</span></span>
+      <a href="index.html">home</a>
+      <a href="panels.html">panels</a>
+      <a href="evaluate-a-model-in-a-day.html">walkthrough</a>
+      <a href="guides.html">guides</a>
+      <a href="https://github.com/joshuamcginnis/paneldx">github</a>
+      <form onsubmit="return false;">
+        <input id="q" type="search" placeholder="search docs…" autocomplete="off" />
+      </form>
+    </nav>
+    <div id="results"></div>
+    <h1>Evaluate a new model in a day</h1>
+    <p>
+      The goal: by end of day, you have a versioned clinical regression suite running against your
+      system, a baseline, and a gate you can wire into CI. This walkthrough uses
+      <code>panels/clinical-notes</code> and the reference SUT; swap in your own endpoint where
+      noted.
+    </p>
+    <p>
+      Time budget: ~30 min setup, ~1 hr first calibrated run, the rest is iterating on thresholds.
+    </p>
+    <h2>0. Prerequisites (10 min)</h2>
+    <ul>
+      <li>Node 22.18+ and pnpm 12</li>
+      <li>
+        A judge endpoint: any OpenAI-compatible API (hosted or local). paneldx never names or
+        requires a specific provider.
+      </li>
+      <li>Your system under test (SUT) behind an OpenAI-compatible chat endpoint (see §2).</li>
+    </ul>
+    <pre><code class="language-bash">git clone https://github.com/joshuamcginnis/paneldx.git &amp;&amp; cd paneldx
+pnpm install
+cp .env.example .env
+</code></pre>
+    <p>Edit <code>.env</code>:</p>
+    <pre><code class="language-bash">PANELDX_LLM_API_KEY=...        # judge endpoint key (gitignored; never committed)
+PANELDX_LLM_BASE_URL=...       # e.g. https://your-endpoint/v1  (no trailing path needed)
+PANELDX_LLM_MODEL=...          # the judge model name
+</code></pre>
+    <p>Sanity check, no LLM calls, no cost:</p>
+    <pre><code class="language-bash">pnpm validate:panels
+pnpm paneldx run panels/clinical-notes --dry-run
+</code></pre>
+    <h2>1. First live run against the reference SUT (15 min, ~$0.001)</h2>
+    <p>
+      The repo ships <code>examples/demo-sut</code>, a small OpenAI-compatible server (~300 lines).
+      Its <strong>default is mock mode</strong>: it serves a canned note — free, deterministic, no
+      drafting. Add <code>--mode live</code> to have it actually draft notes via your
+      <code>PANELDX_LLM_*</code> endpoint:
+    </p>
+    <pre><code class="language-bash">node examples/demo-sut/src/index.ts &amp;                # http://127.0.0.1:8787, mock mode
+pnpm paneldx run panels/clinical-notes --sut http://127.0.0.1:8787
+kill %1                                              # stop the demo SUT when done
+</code></pre>
+    <p>
+      <code>--sut</code> defaults to the demo-sut address (<code>http://127.0.0.1:8787</code>) with
+      a printed note; pass it explicitly for your own system. (<code>SUT_URL</code> appears only in
+      the promptfoo config from <code>paneldx emit</code>, not in the runner.)
+    </p>
+    <p>
+      Every check result lands in <code>.paneldx/results.jsonl</code> with score, threshold,
+      pass/fail, and — for rubric checks, when the endpoint reports them — judge detail, token
+      usage, and cost (deterministic checks are local rules: no judge, no tokens). In mock mode the
+      ~$0.001 is judge-only spend.
+    </p>
+    <h2>2. Point it at YOUR system (30–60 min)</h2>
+    <p>
+      The SUT contract is deliberately boring — if your system can sit behind an OpenAI-compatible
+      endpoint, paneldx can evaluate it:
+    </p>
+    <pre><code>POST {SUT_URL}/v1/chat/completions
+{ &quot;model&quot;: &quot;paneldx-sut&quot;,
+  &quot;messages&quot;: [{ &quot;role&quot;: &quot;user&quot;,
+    &quot;content&quot;: &quot;VISIT TRANSCRIPT:\n…\n\nPATIENT CHART (FHIR):\n…&quot; }] }
+
+→ 200 { &quot;choices&quot;: [{ &quot;message&quot;: { &quot;content&quot;: &quot;&lt;the clinical note&gt;&quot; } }] }
+</code></pre>
+    <ul>
+      <li>Errors map by status: 429/5xx are retried, 401/403 fail fast.</li>
+      <li>The <code>model</code> field is a fixed placeholder; route however you like.</li>
+      <li>
+        <code>--sut</code> overrides the default <code>http://127.0.0.1:8787</code> (<code
+          >SUT_URL</code
+        >
+        applies only to the promptfoo config from <code>paneldx emit</code>).
+      </li>
+    </ul>
+    <p>
+      If your system isn&#39;t HTTP-shaped, write a thin adapter (the demo SUT is ~300 lines) or
+      export panel inputs with <code>paneldx emit promptfoo panels/clinical-notes</code> and run
+      them through your own harness instead.
+    </p>
+    <h2>3. Establish the baseline (15 min)</h2>
+    <p>
+      Run the panel on the build you currently trust, then bootstrap the first baseline by hand
+      (<code>gate</code> refuses to run against a missing baseline, and
+      <code>--update-baseline</code> only copies after a <em>passing</em> gate — there is no
+      zero-to-baseline path through <code>gate</code> alone):
+    </p>
+    <pre><code class="language-bash">pnpm paneldx run panels/clinical-notes --sut http://127.0.0.1:8787
+cp .paneldx/results.jsonl .paneldx/baseline.jsonl
+</code></pre>
+    <p>
+      From then on, <code>gate</code> diffs every candidate run against the baseline — and promotes
+      it after a passing gate when you ask it to:
+    </p>
+    <pre><code class="language-bash">pnpm paneldx gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl \
+  --update-baseline .paneldx/baseline.jsonl
+</code></pre>
+    <p>
+      Pass→fail flips are regressions, sliced by every encounter label (specialty, language,
+      input_length, …), with judge cost deltas. Exit code 1 on any regression.
+    </p>
+    <h2>4. Calibrate the judge (1 hr, a few cents)</h2>
+    <p>
+      Thresholds set by vibes fail silently. Each rubric check has a gold set in
+      <code>panels/clinical-notes/gold/</code> — known-good and known-bad outputs with
+      author-reviewed verdicts:
+    </p>
+    <pre><code class="language-bash">pnpm paneldx calibrate panels/clinical-notes
+</code></pre>
+    <p>
+      You get precision/recall per check at its current <code>defaultThreshold</code> (calibration
+      evaluates the default only — per-encounter overrides are gate-time and don&#39;t affect these
+      numbers). If recall &lt; 1.0, your threshold is too strict (good notes fail); if precision
+      &lt; 1.0, too lenient. Adjust <code>defaultThreshold</code> in <code>panel.yaml</code> and
+      re-run. This loop is how the repo&#39;s own <code>note-completeness</code> threshold got
+      corrected from 0.80 to 0.75 — the gold set caught a scale/normalization mismatch a human
+      eyeballing would have missed.
+    </p>
+    <p>
+      Gold sets are author-reviewed with LLM assistance — small, honest, and meant to grow. Add
+      entries whenever you disagree with a judge verdict; that&#39;s the calibration flywheel.
+    </p>
+    <h2>5. Prove the gate catches failures (30 min)</h2>
+    <p>
+      A gate that never fails is decoration. The mutation suite degrades the
+      <strong>bundled demo-sut</strong> in seeded ways (laterality swap, dropped chart context,
+      hallucination bait, …) — it spawns its own degraded instances and takes no <code>--sut</code>.
+      It&#39;s a harness/panel self-check, not a probe of your system:
+    </p>
+    <pre><code class="language-bash">pnpm paneldx mutate panels/clinical-notes
+</code></pre>
+    <p>
+      Read the survivors carefully — they tell you which failure modes your current checks are blind
+      to. (Honest example from this repo: prompt-space mutants mostly survive a robust model;
+      context-space degradations get caught. That finding shaped the check library.)
+    </p>
+    <h2>6. Wire the gate into CI (15 min)</h2>
+    <p>
+      paneldx ships no GitHub Action — run the gate in your own workflow, with your own key.
+      <code>run</code> is the step that makes judge calls, so the env lives there;
+      <code>gate</code> is pure file diffing. The SUT endpoint must be reachable from the runner
+      (start it as a service, or point <code>--sut</code> at a deployed instance):
+    </p>
+    <pre><code class="language-yaml"># .github/workflows/eval-gate.yml (your repo)
+- run: node examples/demo-sut/src/index.ts &amp; # or your own SUT, however it&#39;s served
+- run: pnpm paneldx run panels/clinical-notes --sut http://127.0.0.1:8787
+  env:
+    PANELDX_LLM_API_KEY: ${{ secrets.YOUR_JUDGE_KEY }}
+    PANELDX_LLM_BASE_URL: ${{ vars.YOUR_JUDGE_BASE_URL }}
+    PANELDX_LLM_MODEL: ${{ vars.YOUR_JUDGE_MODEL }}
+- run: pnpm paneldx gate --baseline .paneldx/baseline.jsonl --candidate .paneldx/results.jsonl
+</code></pre>
+    <p>
+      Decide your baseline-refresh policy explicitly and write it down in your repo:
+      <code>--update-baseline</code> on merge to main (auto), or a reviewed PR that updates the
+      committed baseline (auditable).
+    </p>
+    <h2>Where next</h2>
+    <ul>
+      <li>
+        <a href="adapting-panels.html">Adapting panels</a> — your specialty, your encounters, your
+        traps
+      </li>
+      <li><a href="schema-reference.html">Schema reference</a> — every field, exactly</li>
+      <li>
+        <code>panels/chartqa-grounding-med-fidelity/</code> — a panel scaffolded end-to-end by
+        <code>paneldx generate</code>, useful as a second example
+      </li>
+    </ul>
+
+    <script>
+      const box = document.getElementById("q");
+      const out = document.getElementById("results");
+      let idx = [];
+      fetch("search-index.json")
+        .then((r) => r.json())
+        .then((j) => {
+          idx = j;
+        });
+      box?.addEventListener("input", () => {
+        const q = box.value.trim().toLowerCase();
+        if (q.length < 2) {
+          out.innerHTML = "";
+          return;
+        }
+        const hits = idx
+          .filter((p) => (p.title + " " + p.text).toLowerCase().includes(q))
+          .slice(0, 12);
+        out.innerHTML =
+          hits.map((h) => '<a href="' + h.href + '">' + h.title + "</a>").join("") ||
+          '<p class="muted">no matches</p>';
+      });
+    </script>
+  </body>
+</html>

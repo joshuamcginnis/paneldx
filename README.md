@@ -160,6 +160,7 @@ public release; expect drift. Known limits: one emitter (promptfoo), tiny gold s
 - `packages/cli` — the `paneldx` CLI
 - `packages/adapters` — runner emitters (dumb translators; no logic)
 - `panels/` — versioned eval panels (content; semvered independently)
+- `samples/` — starter wiring for popular eval tools (promptfoo, DeepEval, Inspect, observability)
 - `examples/demo-sut` — reference system-under-test
 
 ## Dev

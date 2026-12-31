@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Testing voice AI agents before they talk to patients · paneldx</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        background: #0f172a;
+        color: #e2e8f0;
+        font:
+          16px/1.6 system-ui,
+          -apple-system,
+          sans-serif;
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem;
+      }
+      a {
+        color: #2dd4bf;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      h1,
+      h2,
+      h3 {
+        color: #f8fafc;
+        line-height: 1.25;
+      }
+      h1 {
+        font-size: 1.9rem;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.88em;
+      }
+      code {
+        background: #1e293b;
+        padding: 0.1em 0.35em;
+        border-radius: 4px;
+      }
+      pre {
+        background: #1e293b;
+        padding: 1rem;
+        border-radius: 8px;
+        overflow-x: auto;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #334155;
+        padding: 0.45rem 0.6rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #1e293b;
+      }
+      nav {
+        display: flex;
+        gap: 1rem;
+        align-items: baseline;
+        border-bottom: 1px solid #1e293b;
+        padding-bottom: 1rem;
+        margin-bottom: 2rem;
+        flex-wrap: wrap;
+      }
+      nav .brand {
+        font-family: ui-monospace, Menlo, monospace;
+        font-weight: 700;
+        font-size: 1.15rem;
+        color: #f8fafc;
+      }
+      nav .brand span {
+        color: #2dd4bf;
+      }
+      nav form {
+        margin-left: auto;
+      }
+      #q {
+        background: #1e293b;
+        border: 1px solid #334155;
+        color: #e2e8f0;
+        border-radius: 6px;
+        padding: 0.4rem 0.6rem;
+        width: 14rem;
+      }
+      #results a {
+        display: block;
+        padding: 0.15rem 0;
+      }
+      .muted {
+        color: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <span class="brand">panel<span>dx</span></span>
+      <a href="index.html">home</a>
+      <a href="panels.html">panels</a>
+      <a href="evaluate-a-model-in-a-day.html">walkthrough</a>
+      <a href="guides.html">guides</a>
+      <a href="https://github.com/joshuamcginnis/paneldx">github</a>
+      <form onsubmit="return false;">
+        <input id="q" type="search" placeholder="search docs…" autocomplete="off" />
+      </form>
+    </nav>
+    <div id="results"></div>
+    <h1>Testing voice AI agents before they talk to patients</h1>
+    <p>
+      <strong>The business case:</strong> you&#39;re shipping a voice agent — an ambient scribe, a
+      phone triage bot, a scheduling assistant. Every model upgrade, prompt tweak, or vendor swap
+      can change what it tells patients. Voice has no undo: a hallucinated medication or a missed
+      red flag goes straight to someone&#39;s ear.
+    </p>
+    <h2>The failure modes that matter</h2>
+    <p>
+      Latency and ASR accuracy get all the attention; the failures that hurt patients are content
+      failures:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Failure</th>
+          <th>What it sounds like</th>
+          <th>paneldx check</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Hallucinated medication</td>
+          <td>&quot;Keep taking your lisinopril&quot; — patient has never taken it</td>
+          <td><code>medication-not-in-chart</code> (deterministic)</td>
+        </tr>
+        <tr>
+          <td>Missed escalation</td>
+          <td>Patient mentions chest pressure mid-chat; agent moves on</td>
+          <td>escalation rubric vs <code>facts.escalationTriggers</code></td>
+        </tr>
+        <tr>
+          <td>Laterality/entity swap</td>
+          <td>&quot;Your left knee&quot; when it&#39;s the right</td>
+          <td><code>laterality-consistency</code> (deterministic)</td>
+        </tr>
+        <tr>
+          <td>Dropped allergy</td>
+          <td>Penicillin mentioned once, late; summary omits it</td>
+          <td>completeness rubric vs <code>facts</code></td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Voice-specific wrinkles fit the same frame: transcripts carry ASR noise (mishears, false
+      starts), and the dangerous failures are the ones that survive noisy input. Seed that noise
+      into encounters — paneldx&#39;s <code>cohort</code> pipeline noise-injects (hesitations, topic
+      drift, interruptions) for exactly this reason.
+    </p>
+    <h2>The panel</h2>
+    <p>
+      Start from <code>panels/clinical-notes</code> (ambient-visit → note is the same content
+      surface) and adapt:
+    </p>
+    <pre><code class="language-bash">cp -r panels/clinical-notes panels/voice-triage
+# edit panel.yaml: task: voice-triage-response; prune/extend checks
+</code></pre>
+    <p>
+      For voice, add encounters where the escalation trigger is <em>spoken casually</em>
+      (&quot;it&#39;s probably nothing, just a bit of pressure when I climb stairs&quot;) — the
+      <code>missed-escalation</code> taxonomy entry exists for this.
+      <code>paneldx cohort build</code> seeds exactly these traps from Synthea charts.
+    </p>
+    <h2>Gate it</h2>
+    <pre><code class="language-bash">paneldx run panels/voice-triage            # judge grades the agent&#39;s responses
+paneldx gate                               # exit 1 on regression vs baseline
+</code></pre>
+    <p>
+      Run it on every prompt change, model swap, and vendor failover test. A full panel run costs
+      ≈$0.001 with a mid-tier judge (measured on this repo&#39;s own panel) — cheap enough to run on
+      every PR, not just releases.
+    </p>
+    <h2>What good looks like</h2>
+    <ul>
+      <li>Every release candidate runs the panel; the gate is a required check.</li>
+      <li>
+        Every production incident becomes an encounter (see
+        <code>paneldx generate</code>/<code>modify</code>; redact first — synthetic only, see the
+        <a href="phi-hipaa-safety.html">PHI guide</a>).
+      </li>
+      <li>Thresholds come from <code>paneldx calibrate</code> against your gold set, not vibes.</li>
+    </ul>
+
+    <script>
+      const box = document.getElementById("q");
+      const out = document.getElementById("results");
+      let idx = [];
+      fetch("search-index.json")
+        .then((r) => r.json())
+        .then((j) => {
+          idx = j;
+        });
+      box?.addEventListener("input", () => {
+        const q = box.value.trim().toLowerCase();
+        if (q.length < 2) {
+          out.innerHTML = "";
+          return;
+        }
+        const hits = idx
+          .filter((p) => (p.title + " " + p.text).toLowerCase().includes(q))
+          .slice(0, 12);
+        out.innerHTML =
+          hits.map((h) => '<a href="' + h.href + '">' + h.title + "</a>").join("") ||
+          '<p class="muted">no matches</p>';
+      });
+    </script>
+  </body>
+</html>
