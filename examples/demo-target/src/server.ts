@@ -5,7 +5,7 @@ import { LlmError, type LlmClient } from "@paneldx/judge";
 import { cannedNote } from "./canned.ts";
 import { buildNoteMessages, buildNotePrompt, type DegradeMode } from "./prompt.ts";
 
-export type DemoSutConfig = {
+export type DemoTargetConfig = {
   port: number;
   /** live = call the LLM via client; mock = canned notes (free, deterministic) */
   mode: "live" | "mock";
@@ -53,18 +53,18 @@ function openAiCompletion(
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } | null,
 ): unknown {
   return {
-    id: "chatcmpl-demo-sut",
+    id: "chatcmpl-demo-target",
     object: "chat.completion",
     created: Math.floor(Date.now() / 1000),
     model, // echoes the request model (clients validate this)
     choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
-    // usage omitted entirely when unknown — never silently zero (repo contract)
+    // usage omitted entirely when unknown; never silently zero (repo contract)
     ...(usage !== null ? { usage } : {}),
   };
 }
 
 /** request handler, injectable for tests (client only used in live mode) */
-export function makeHandler(config: DemoSutConfig, client?: LlmClient) {
+export function makeHandler(config: DemoTargetConfig, client?: LlmClient) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     if (req.method === "GET" && req.url === "/healthz") {
       sendJson(res, 200, { ok: true, mode: config.mode, degrade: config.degrade });
@@ -113,7 +113,7 @@ export function makeHandler(config: DemoSutConfig, client?: LlmClient) {
         const parts = input.split("PATIENT CHART (FHIR):");
         if (parts.length < 2) {
           sendJson(res, 422, {
-            error: { message: "no chart in request — context degrade inapplicable" },
+            error: { message: "no chart in request; context degrade inapplicable" },
           });
           return;
         }
@@ -143,7 +143,7 @@ export function makeHandler(config: DemoSutConfig, client?: LlmClient) {
   };
 }
 
-export function startServer(config: DemoSutConfig, client?: LlmClient): Promise<Server> {
+export function startServer(config: DemoTargetConfig, client?: LlmClient): Promise<Server> {
   const server = createServer((req, res) => {
     makeHandler(config, client)(req, res).catch((e: unknown) => {
       sendJson(res, 500, { error: { message: e instanceof Error ? e.message : String(e) } });

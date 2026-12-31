@@ -24,7 +24,7 @@ type SdkUsage = {
   completionTokens?: number | undefined;
 };
 
-/** null when the provider sent no token counts — never silently zero (cost accounting depends on it). */
+/** null when the provider sent no token counts; never silently zero (cost accounting depends on it). */
 function mapUsage(usage: SdkUsage): Usage | null {
   const input = usage.inputTokens ?? usage.promptTokens;
   const output = usage.outputTokens ?? usage.completionTokens;

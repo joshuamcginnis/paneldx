@@ -51,7 +51,7 @@ describe("medication-not-in-chart", () => {
   });
 
   it("does not flag administration verbs before a dose", () => {
-    // "take 400 mg" — no med named; "apply diclofenac 1 g" — diclofenac flagged via dose pattern, "apply" not
+    // "take 400 mg"; no med named; "apply diclofenac 1 g"; diclofenac flagged via dose pattern, "apply" not
     const note = "Plan: continue ibuprofen; take 400 mg PRN.\nPlan: apply diclofenac 1 g gel BID.";
     const result = runDeterministicCheck(ctx("medication-not-in-chart", note));
     expect(result.detail).not.toContain("take");

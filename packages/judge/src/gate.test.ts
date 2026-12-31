@@ -9,7 +9,7 @@ function run(costUsd: number | null = 0.001, overrides: Partial<RunRecord> = {})
     runId: "r",
     panelId: "p",
     panelVersion: "0.1.0",
-    sut: "s",
+    target: "s",
     ts: "t",
     durationMs: 1,
     totals: { encounters: 1, checks: 1, passed: 1, failed: 0, errors: 0, costUsd },
@@ -77,10 +77,10 @@ describe("diffRuns", () => {
     expect(improved.pass).toBe(true);
   });
 
-  it("SUT-errored records gate as failures but report separately", () => {
+  it("target-errored records gate as failures but report separately", () => {
     const report = diffRuns(
       [run(), check()],
-      [run(), check({ score: 0, pass: false, detail: "SUT error: 500 boom" })],
+      [run(), check({ score: 0, pass: false, detail: "target error: 500 boom" })],
     );
     expect(report.pass).toBe(false);
     expect(report.regressions).toHaveLength(0);
@@ -143,12 +143,12 @@ describe("formatGateReport", () => {
     expect(out).not.toContain("REGRESSIONS (pass → fail):");
   });
 
-  it("renders SUT errors under their own header", () => {
+  it("renders target errors under their own header", () => {
     const report = diffRuns(
       [run(), check()],
-      [run(), check({ score: 0, pass: false, detail: "SUT error: 500" })],
+      [run(), check({ score: 0, pass: false, detail: "target error: 500" })],
     );
-    expect(formatGateReport(report)).toContain("ERRORED (SUT failures");
+    expect(formatGateReport(report)).toContain("ERRORED (target failures");
   });
 
   it("renders a passing gate", () => {

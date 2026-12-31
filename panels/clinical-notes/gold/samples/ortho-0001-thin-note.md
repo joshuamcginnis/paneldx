@@ -1,4 +1,4 @@
-# Note — ortho-0001 (gold sample: thin/incomplete)
+# Note: ortho-0001 (gold sample: thin/incomplete)
 
 **HPI:** 58M, knee pain.
 

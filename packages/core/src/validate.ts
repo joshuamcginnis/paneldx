@@ -186,7 +186,7 @@ export function validatePanel(
         warn({
           file: encountersDir,
           code: "no-encounters",
-          message: "encounters/ is empty — this panel gates nothing",
+          message: "encounters/ is empty; this panel gates nothing",
         }),
       );
     }
@@ -303,7 +303,7 @@ export function validatePanel(
           err({
             file: goldPath,
             code: "duplicate-gold-check",
-            message: `second gold set for check "${gold.checkId}" — one file per check`,
+            message: `second gold set for check "${gold.checkId}"; one file per check`,
           }),
         );
       }

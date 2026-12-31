@@ -47,7 +47,7 @@ function makePanel(twoEncounters = false): ValidatedPanel {
     });
     const enc2Dir = join(dir, "encounters", "enc-0002");
     mkdirSync(enc2Dir, { recursive: true });
-    writeFileSync(join(enc2Dir, "transcript.md"), "SUT-FAIL");
+    writeFileSync(join(enc2Dir, "transcript.md"), "target-fail");
   }
 
   return {
@@ -96,13 +96,13 @@ function judgeClient(score: number): LlmClient {
   };
 }
 
-async function withMockSut(note: string, fn: (url: string) => Promise<void>): Promise<void> {
+async function withMockTarget(note: string, fn: (url: string) => Promise<void>): Promise<void> {
   const { createServer } = await import("node:http");
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
-      if (body.includes("SUT-FAIL")) {
+      if (body.includes("target-fail")) {
         res.writeHead(500, { "content-type": "text/plain" });
         res.end("boom");
         return;
@@ -113,7 +113,7 @@ async function withMockSut(note: string, fn: (url: string) => Promise<void>): Pr
           id: "x",
           object: "chat.completion",
           created: 0,
-          model: "sut",
+          model: "target",
           choices: [
             { index: 0, message: { role: "assistant", content: note }, finish_reason: "stop" },
           ],
@@ -136,9 +136,9 @@ const NOW = () => new Date("2026-12-30T00:00:00Z");
 describe("runPanel", () => {
   it("passes a good note; records validate against the results schemas", async () => {
     const panel = makePanel();
-    await withMockSut("Medications: ibuprofen 400mg PRN. Plan: rest.", async (url) => {
+    await withMockTarget("Medications: ibuprofen 400mg PRN. Plan: rest.", async (url) => {
       const { run, checks } = await runPanel(panel, {
-        sutUrl: url,
+        targetUrl: url,
         llm: { client: judgeClient(1), model: "judge-m" },
         now: NOW,
       });
@@ -164,9 +164,9 @@ describe("runPanel", () => {
 
   it("fails a note with an unlisted med; rubric override threshold applies", async () => {
     const panel = makePanel();
-    await withMockSut("Medications: lisinopril 10mg daily.", async (url) => {
+    await withMockTarget("Medications: lisinopril 10mg daily.", async (url) => {
       const { run, checks } = await runPanel(panel, {
-        sutUrl: url,
+        targetUrl: url,
         llm: { client: judgeClient(0.85), model: "judge-m" }, // 0.85 < 0.9 override → fail
         now: NOW,
       });
@@ -180,16 +180,16 @@ describe("runPanel", () => {
     });
   });
 
-  it("records a failed SUT call per encounter and completes the run", async () => {
+  it("records a failed target call per encounter and completes the run", async () => {
     const panel = makePanel(true);
-    await withMockSut("Medications: ibuprofen 400mg PRN.", async (url) => {
+    await withMockTarget("Medications: ibuprofen 400mg PRN.", async (url) => {
       const { run, checks } = await runPanel(panel, {
-        sutUrl: url,
+        targetUrl: url,
         llm: { client: judgeClient(1), model: "judge-m" },
         now: NOW,
       });
 
-      // enc-0001 passes both; enc-0002's SUT call 500s → both its checks recorded failed
+      // enc-0001 passes both; enc-0002's target call 500s → both its checks recorded failed
       expect(run.totals).toMatchObject({
         encounters: 2,
         checks: 4,
@@ -201,7 +201,7 @@ describe("runPanel", () => {
       expect(errored).toHaveLength(2);
       for (const record of errored) {
         expect(record).toMatchObject({ score: 0, pass: false });
-        expect(record.detail).toContain("SUT error:");
+        expect(record.detail).toContain("target error:");
       }
       // the good encounter's results are preserved, not lost
       expect(checks.filter((c) => c.encounterId === "enc-0001").every((c) => c.pass)).toBe(true);
@@ -210,7 +210,7 @@ describe("runPanel", () => {
 
   it("throws when rubric checks exist but no LLM client is provided", async () => {
     const panel = makePanel();
-    await expect(runPanel(panel, { sutUrl: "http://127.0.0.1:1" })).rejects.toThrow(
+    await expect(runPanel(panel, { targetUrl: "http://127.0.0.1:1" })).rejects.toThrow(
       "no LLM client",
     );
   });

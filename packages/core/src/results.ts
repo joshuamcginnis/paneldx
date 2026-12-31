@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * results.jsonl format — the contract between runs and everything downstream
+ * results.jsonl format: the contract between runs and everything downstream
  * (gate diffing, dashboards, adapters). One run = a "run" header line followed
  * by one "check" line per check execution. Every line carries runId so results
  * remain attributable when concatenated or ingested.
@@ -17,7 +17,7 @@ export const RunRecordSchema = z.strictObject({
   runId: z.string().min(1),
   panelId: z.string().min(1),
   panelVersion: z.string().min(1),
-  sut: z.string().min(1),
+  target: z.string().min(1),
   judgeModel: z.string().optional(),
   ts: z.string().min(1),
   durationMs: z.number().nonnegative(),
@@ -26,9 +26,9 @@ export const RunRecordSchema = z.strictObject({
     checks: z.number().int().nonnegative(),
     passed: z.number().int().nonnegative(),
     failed: z.number().int().nonnegative(),
-    /** encounters whose SUT call errored (their checks are recorded as failed) */
+    /** encounters whose target call errored (their checks are recorded as failed) */
     errors: z.number().int().nonnegative(),
-    /** judge-model cost only (SUT cost is not tracked in v0); null when no prices/usage */
+    /** judge-model cost only (target cost is not tracked in v0); null when no prices/usage */
     costUsd: z.number().nullable(),
   }),
 });
@@ -45,7 +45,7 @@ export const CheckRecordSchema = z.strictObject({
   /** normalized 0..1 */
   score: z.number().min(0).max(1),
   threshold: z.number().min(0).max(1),
-  /** score >= threshold (computed by the runner — single source of truth) */
+  /** score >= threshold (computed by the runner; single source of truth) */
   pass: z.boolean(),
   detail: z.string(),
   labels: z.record(z.string(), z.string()),

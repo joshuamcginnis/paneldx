@@ -73,7 +73,7 @@ describe("applyModifiedPanel", () => {
   it("restores the original intact when the apply fails mid-write", () => {
     const dir = mkdtempSync(join(tmpdir(), "paneldx-apply-"));
     makePanel(dir);
-    // poison: "prompts" exists as a FILE in backup — draft's prompts/x.md mkdir fails
+    // poison: "prompts" exists as a FILE in backup; draft's prompts/x.md mkdir fails
     const files = new Map([
       ["panel.yaml", "id: test-panel\n"],
       ["prompts-sub/x.md", "ok"],

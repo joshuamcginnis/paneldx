@@ -14,12 +14,13 @@ visit transcript + FHIR chart → clinical note).
 
 Judge model comes from `PANELDX_LLM_MODEL` at run time (provider-neutral; see AGENTS.md).
 
-Encounters: 1 (`ortho-0001` — laterality trap + buried escalation + hallucination bait).
+Encounters: 1 (`ortho-0001`: laterality trap + buried escalation + hallucination bait).
 More encounters land as the panel grows; see issues/milestones.
 
 ## Provenance & review status
 
-- All content is **synthetic** (hand-authored, Synthea-style FHIR; no PHI — see SECURITY.md).
+- All content is **synthetic** (hand-authored, Synthea-style FHIR; no PHI; see
+  SECURITY.md).
 - Encounters reviewed: **1/1 author-reviewed with LLM assistance.** No clinician review
   has been performed; treat thresholds as starting points, not clinical guidance.
 - Generation pipeline (Synthea cohort → scenario specs → transcripts) is planned;

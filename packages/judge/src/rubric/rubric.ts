@@ -21,7 +21,7 @@ import type { RubricContext, RubricResult } from "./types.ts";
 
 const JUDGE_OUTPUT_SCHEMA = z.object({
   // prompts may declare integer unions (1|2|3|4|5); the schema stays continuous
-  // because the default [0,1] range is continuous — rawScore preserves the evidence
+  // because the default [0,1] range is continuous; rawScore preserves the evidence
   score: z.number(),
   rationale: z.string(),
 });
@@ -35,7 +35,7 @@ export function substituteVars(template: string, vars: Record<string, string>): 
       return value;
     },
   );
-  // any "{{" still present after substitution is malformed (unclosed, spaced, etc.) — fail loud
+  // any "{{" still present after substitution is malformed (unclosed, spaced, etc.); fail loud
   const leftover = /\{\{/.exec(substituted);
   if (leftover)
     throw new Error(
@@ -55,7 +55,7 @@ export function buildJudgeMessages(ctx: RubricContext): ChatMessage[] {
 }
 
 /**
- * Shared context construction for judge calls — used by BOTH the runner and
+ * Shared context construction for judge calls; used by BOTH the runner and
  * calibration (calibration is only meaningful if it issues the same judge call
  * the runner makes; diverge this and calibration stops measuring production).
  */

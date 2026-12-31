@@ -1,11 +1,11 @@
 import type { DeterministicKind, Facts } from "@paneldx/core";
 
-/** Input for one deterministic check execution against one SUT output. */
+/** Input for one deterministic check execution against one target output. */
 export type DeterministicContext = {
   checkId: string;
   kind: DeterministicKind;
   facts: Facts;
-  /** the SUT's output text (e.g. the generated clinical note) */
+  /** the target's output text (e.g. the generated clinical note) */
   output: string;
 };
 

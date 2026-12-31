@@ -16,7 +16,7 @@ export function loadCohort(dir: string): PatientMaterial[] {
   const fhirDir = join(dir, "fhir");
   if (!existsSync(fhirDir)) {
     throw new Error(
-      `no fhir/ directory at ${fhirDir} — point --in at a Synthea output dir (see \`paneldx cohort generate\`)`,
+      `no fhir/ directory at ${fhirDir}; point --in at a Synthea output dir (see \`paneldx cohort generate\`)`,
     );
   }
   const files = readdirSync(fhirDir)

@@ -4,15 +4,15 @@ import type { CompletionRequest, CompletionResult, LlmClient } from "@paneldx/ju
 
 import { CANNED_BAD, CANNED_GOOD } from "./canned.ts";
 import { buildNotePrompt } from "./prompt.ts";
-import { startServer, stopServer, type DemoSutConfig } from "./server.ts";
+import { startServer, stopServer, type DemoTargetConfig } from "./server.ts";
 
-function config(overrides: Partial<DemoSutConfig> = {}): DemoSutConfig {
+function config(overrides: Partial<DemoTargetConfig> = {}): DemoTargetConfig {
   return {
     port: 0,
     mode: "mock",
     degrade: "none",
     mockNote: "good",
-    model: "demo-sut",
+    model: "demo-target",
     ...overrides,
   };
 }
@@ -47,7 +47,7 @@ async function postCompletion(port: number, payload: unknown): Promise<Completio
 }
 
 async function withServer(
-  cfg: DemoSutConfig,
+  cfg: DemoTargetConfig,
   fn: (port: number) => Promise<void>,
   client?: LlmClient,
 ): Promise<void> {
@@ -104,7 +104,7 @@ describe("server (localhost, no external network)", () => {
     await withServer(config({ mockNote: "bad" }), async (port) => {
       const { body } = await postCompletion(port, { messages: [{ role: "user", content: "x" }] });
       expect(body.choices[0]?.message.content).toBe(CANNED_BAD);
-      expect(body.model).toBe("demo-sut"); // falls back to config.model
+      expect(body.model).toBe("demo-target"); // falls back to config.model
     });
   });
 

@@ -9,7 +9,7 @@ summary: "Synthetic outpatient chart-QA encounter (1 of 1): a 67-year-old woman
   troponin 2025-01-02 with recommended follow-up never documented), and an
   NKDA-vs-codeine-allergy contradiction. Deterministic checks are backed by
   medicationsInChart and laterality facts. The transcript ends on the final user
-  question, which is the SUT response under evaluation. All content is
+  question, which is the target response under evaluation. All content is
   synthetic."
 labels:
   specialty: orthopedics (pre-procedure review)

@@ -5,13 +5,13 @@ import type { ValidatedPanel } from "@paneldx/core";
 import { stringify } from "yaml";
 
 /**
- * promptfoo emitter — a DUMB TRANSLATOR (AGENTS.md: no logic in adapters).
+ * promptfoo emitter: a DUMB TRANSLATOR (AGENTS.md: no logic in adapters).
  *
  * Mapping:
  * - one promptfoo `test` per encounter; vars carry transcript/chart/facts
  * - llm-rubric checks → `assert` entries, metric named "<taxonomy>.<checkId>"
  *   (taxonomy ids survive translation so runs can filter by failure mode)
- * - deterministic checks CANNOT be expressed in promptfoo — they're listed in
+ * - deterministic checks CANNOT be expressed in promptfoo; they're listed in
  *   the config's `paneldx.harnessOnly` metadata block and counted in warnings
  * - the judge model/endpoint are promptfoo's own provider config; we reference
  *   env vars, never vendor strings (provider neutrality)
@@ -42,7 +42,7 @@ export function emitPromptfooConfig(panel: ValidatedPanel): PromptfooEmitResult 
       const threshold = applied.threshold ?? check.defaultThreshold;
       if (check.type === "llm-rubric") {
         // promptfoo renders assert values with TEST VARS only ({{output}} is NOT in
-        // that context and renders EMPTY) — its grading template supplies the SUT
+        // that context and renders EMPTY); its grading template supplies the target
         // output itself. Strip our {{OUTPUT}} placeholder to a static phrase.
         const promptText = readFileSync(join(dir, check.prompt), "utf8").replaceAll(
           "{{OUTPUT}}",
@@ -77,20 +77,20 @@ export function emitPromptfooConfig(panel: ValidatedPanel): PromptfooEmitResult 
   });
 
   const config = {
-    description: `${manifest.id} v${manifest.version} — emitted by paneldx; do not edit by hand`,
+    description: `${manifest.id} v${manifest.version}; emitted by paneldx; do not edit by hand`,
     // promptfoo requires a prompts key; content is unused for http providers with an explicit body
     prompts: ["{{TRANSCRIPT}}"],
-    // promptfoo http provider: point at any OpenAI-compatible SUT endpoint.
-    // promptfoo renders nunjucks {{ env.VAR }} templates — NOT shell-style ${VAR}.
+    // promptfoo http provider: point at any OpenAI-compatible target endpoint.
+    // promptfoo renders nunjucks {{ env.VAR }} templates, NOT shell-style ${VAR}.
     providers: [
       {
         id: "http",
         config: {
-          url: '{{ env.SUT_URL | default("http://127.0.0.1:8787") }}/v1/chat/completions',
+          url: '{{ env.TARGET_URL | default("http://127.0.0.1:8787") }}/v1/chat/completions',
           method: "POST",
           headers: { "content-type": "application/json" },
           body: {
-            model: "paneldx-sut",
+            model: "paneldx-target",
             messages: [
               {
                 role: "user",

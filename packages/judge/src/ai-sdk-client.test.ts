@@ -29,7 +29,7 @@ function lastRequestBody(mock: ReturnType<typeof vi.fn>): Record<string, unknown
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  // new Response per call — bodies are single-use
+  // new Response per call; bodies are single-use
   fetchMock = vi.fn().mockImplementation(() => Promise.resolve(openAiResponse("hello")));
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -106,7 +106,7 @@ describe("createAiSdkClient", () => {
     expect(noCost.costUsd).toBeNull();
   });
 
-  it("retries a 500 then succeeds (fake timers — no real backoff)", async () => {
+  it("retries a 500 then succeeds (fake timers; no real backoff)", async () => {
     vi.useFakeTimers();
     fetchMock
       .mockImplementationOnce(() => Promise.resolve(new Response("server error", { status: 500 })))

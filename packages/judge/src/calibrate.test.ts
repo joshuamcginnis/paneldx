@@ -217,7 +217,7 @@ describe("runCalibration", () => {
 
   it("ignores per-encounter threshold overrides (calibration uses defaultThreshold)", async () => {
     const panel = makePanelWithGold();
-    // encounter overrides the check to 1.0 — calibration must still use 0.8
+    // encounter overrides the check to 1.0; calibration must still use 0.8
     panel.encounters[0]!.checks = [{ id: "some-rubric", threshold: 1.0 }];
     const judge: LlmClient = {
       async complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>> {

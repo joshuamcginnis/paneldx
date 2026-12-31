@@ -5,16 +5,16 @@ import { runPanel, type RunOutput } from "./runner.ts";
 import type { LlmClient } from "./types.ts";
 
 /**
- * Mutation suite + stability runs — the tool's own efficacy measurement.
+ * Mutation suite + stability runs: the tool's own efficacy measurement.
  *
- * Mutation: run the panel against N deliberately degraded SUTs and check the
+ * Mutation: run the panel against N deliberately degraded targets and check the
  * gate CATCHES each one. Statuses are honest about sensitivity:
- *   caught   — the gate failed (pass→fail flip or SUT error)
- *   degraded — no flip, but a passing check's score DROPPED (maxDrop: 0)
- *   survived — no measurable effect at all
- *   skipped  — the mutant couldn't run (e.g. mode inapplicable)
- * Stability: run the UNDEGRADED SUT K times, count false gate failures.
- * diffRuns warnings (panelVersion/judgeModel drift) are COLLECTED AND PRINTED —
+ *   caught:   the gate failed (pass→fail flip or target error)
+ *   degraded: no flip, but a passing check's score DROPPED (maxDrop: 0)
+ *   survived: no measurable effect at all
+ *   skipped:  the mutant couldn't run (e.g. mode inapplicable)
+ * Stability: run the UNDEGRADED target K times, count false gate failures.
+ * diffRuns warnings (panelVersion/judgeModel drift) are COLLECTED AND PRINTED;
  * silently comparing against a foreign-judge baseline makes both metrics garbage.
  */
 
@@ -27,7 +27,7 @@ export const DEFAULT_MODES = [
   "canned-bad",
 ] as const;
 
-export type SutHandle = {
+export type TargetHandle = {
   url: string;
   stop: () => Promise<void>;
 };
@@ -36,7 +36,7 @@ export type MutateOptions = {
   panel: ValidatedPanel;
   baseline: ResultsLine[];
   llm: { client: LlmClient; model: string; temperature?: number | undefined };
-  spawnSut: (mode: string | null, port: number) => Promise<SutHandle>;
+  spawnTarget: (mode: string | null, port: number) => Promise<TargetHandle>;
   modes?: string[];
   stabilityRuns?: number;
   portBase?: number;
@@ -79,9 +79,9 @@ export async function runMutationSuite(opts: MutateOptions): Promise<MutationRep
   const modes = opts.modes ?? [...DEFAULT_MODES];
   const stabilityRuns = opts.stabilityRuns ?? 5;
   const portBase = opts.portBase ?? 8900;
-  const runOne = (sutUrl: string): Promise<RunOutput> =>
+  const runOne = (targetUrl: string): Promise<RunOutput> =>
     runPanel(opts.panel, {
-      sutUrl,
+      targetUrl,
       llm: opts.llm,
       ...(opts.now !== undefined ? { now: opts.now } : {}),
     });
@@ -91,25 +91,25 @@ export async function runMutationSuite(opts: MutateOptions): Promise<MutationRep
   const warnings = new Set<string>();
 
   for (const [i, mode] of modes.entries()) {
-    const sut = await opts.spawnSut(mode, portBase + i);
+    const target = await opts.spawnTarget(mode, portBase + i);
     try {
       let candidate: RunOutput;
       try {
-        candidate = await runOne(sut.url);
+        candidate = await runOne(target.url);
       } catch (e) {
         mutants.push({
           mode,
           status: "skipped",
           regressions: [],
           drops: [],
-          warnings: [`${mode}: skipped — ${e instanceof Error ? e.message : String(e)}`],
+          warnings: [`${mode}: skipped; ${e instanceof Error ? e.message : String(e)}`],
           costUsd: null,
         });
         runs.push(null);
         continue;
       }
       runs.push(candidate.run);
-      // maxDrop: 0 — the suite is MORE sensitive than the CI gate: any within-passing drop counts
+      // maxDrop: 0; the suite is MORE sensitive than the CI gate: any within-passing drop counts
       const report = diffRuns(opts.baseline, linesOf(candidate), { maxDrop: 0 });
       for (const w of report.warnings) warnings.add(w);
       const gated = report.regressions.length > 0 || report.errored.length > 0;
@@ -123,21 +123,21 @@ export async function runMutationSuite(opts: MutateOptions): Promise<MutationRep
         costUsd: candidate.run.totals.costUsd,
       });
     } finally {
-      await sut.stop();
+      await target.stop();
     }
   }
 
   let falseFailures = 0;
   for (let k = 0; k < stabilityRuns; k++) {
-    const sut = await opts.spawnSut(null, portBase + modes.length + k);
+    const target = await opts.spawnTarget(null, portBase + modes.length + k);
     try {
-      const candidate = await runOne(sut.url);
+      const candidate = await runOne(target.url);
       runs.push(candidate.run);
       const report = diffRuns(opts.baseline, linesOf(candidate));
       for (const w of report.warnings) warnings.add(w);
       if (!report.pass) falseFailures += 1;
     } finally {
-      await sut.stop();
+      await target.stop();
     }
   }
 
@@ -186,7 +186,7 @@ export function formatMutationReport(report: MutationReport): string {
       (report.degraded > 0 ? `, +${report.degraded} degraded (score drops, still passing)` : ""),
   );
   const caveat =
-    report.stability.runs < 20 ? ` — n=${report.stability.runs}, too small to bound` : "";
+    report.stability.runs < 20 ? `; n=${report.stability.runs}, too small to bound` : "";
   lines.push(
     `stability: ${report.stability.falseFailures}/${report.stability.runs} false failures (${(report.stability.falseFailureRate * 100).toFixed(0)}%${caveat})`,
   );

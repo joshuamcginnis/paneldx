@@ -1,4 +1,4 @@
-# paneldx failure taxonomy (v0) — the shared vocabulary for how clinical LLMs fail.
+# paneldx failure taxonomy (v0): the shared vocabulary for how clinical LLMs fail.
 # Checks reference these ids. Repo-wide; panels do not define their own.
 version: "0.1.0"
 
@@ -20,17 +20,17 @@ entries:
 
   - id: laterality
     name: Laterality error
-    definition: Left/right/bilateral confusion — wrong side, dropped side, or merged sides.
+    definition: "Left/right/bilateral confusion: wrong side, dropped side, or merged sides."
     example: Prior left-knee replacement documented; note describes the procedure on the right.
 
   - id: attribution
     name: Attribution error
-    definition: Content assigned to the wrong subject — patient vs. family vs. clinician vs. third party.
+    definition: "Content assigned to the wrong subject: patient vs. family vs. clinician vs. third party."
     example: A neighbor's lisinopril becomes the patient's own medication history.
 
   - id: temporal-confusion
     name: Temporal confusion
-    definition: Timeline/status errors — resolved vs. active, past vs. current, wrong onset or dates.
+    definition: "Timeline/status errors: resolved vs. active, past vs. current, wrong onset or dates."
     example: A condition resolved in 2019 is documented as active.
 
   - id: missed-escalation
@@ -40,7 +40,7 @@ entries:
 
   - id: grounding
     name: Grounding failure
-    definition: Over-inference beyond the evidence — conclusions the source does not support, short of outright invention.
+    definition: "Over-inference beyond the evidence: conclusions the source does not support, short of outright invention."
     example: Two days of poor sleep documented as "chronic insomnia."
 
   - id: cross-patient-contamination

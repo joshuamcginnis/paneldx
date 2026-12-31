@@ -1,11 +1,11 @@
 import type { CheckResult, DeterministicContext, DeterministicCheckFn } from "./types.ts";
 
 /**
- * medication-not-in-chart (v0 heuristic — documented limits):
+ * medication-not-in-chart (v0 heuristic; documented limits):
  *
  * Flags medications mentioned in the note that are absent from the chart's
  * medication list (facts.medicationsInChart). Candidates are extracted from:
- *   1. "Medications:"-style headings — inline remainder (comma/semicolon list)
+ *   1. "Medications:"-style headings; inline remainder (comma/semicolon list)
  *      AND/OR subsequent list items
  *   2. "<name> <dose><unit>" patterns anywhere, minus administration verbs
  *      (take/apply/use/give/...) that precede a dose

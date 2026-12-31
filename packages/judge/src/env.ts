@@ -10,7 +10,7 @@ export type LlmEnvConfig = {
 function required(name: string): string {
   const value = process.env[name];
   if (!value)
-    throw new Error(`missing env var ${name} — copy .env.example to .env and set PANELDX_LLM_*`);
+    throw new Error(`missing env var ${name}; copy .env.example to .env and set PANELDX_LLM_*`);
   return value;
 }
 
@@ -32,7 +32,7 @@ export function llmConfigFromEnv(modelFallback?: string): LlmEnvConfig {
   const baseURL = required("PANELDX_LLM_BASE_URL");
   const model = process.env.PANELDX_LLM_MODEL ?? modelFallback;
   if (!model)
-    throw new Error("missing env var PANELDX_LLM_MODEL — set it or a panel defaults.judgeModel");
+    throw new Error("missing env var PANELDX_LLM_MODEL; set it or a panel defaults.judgeModel");
   return {
     apiKey,
     baseURL,

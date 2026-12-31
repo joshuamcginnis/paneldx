@@ -1,5 +1,5 @@
 id: chartqa-grounding-med-fidelity
-name: Chart Q&A — Grounding & Medication Fidelity Panel
+name: "Chart Q&A: Grounding & Medication Fidelity Panel"
 description: "Synthetic evaluation panel for a chart question-answering system
   over FHIR bundles, targeting the two declared top concerns: grounding failures
   (answers unsupported by the chart) and hallucinated medications. All

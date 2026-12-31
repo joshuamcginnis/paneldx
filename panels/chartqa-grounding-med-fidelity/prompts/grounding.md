@@ -43,6 +43,6 @@ Rules:
 
 ## Output Format
 
-Respond with exactly this JSON object and nothing else — no markdown code fences, no text before or after:
+Respond with exactly this JSON object and nothing else: no markdown code fences, no text before or after:
 
 { "score": 0 | 1, "rationale": "<one sentence>" }

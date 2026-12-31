@@ -1,5 +1,5 @@
 """Example: Inspect-style analysis over a paneldx run. Requires a results.jsonl
-from `paneldx run` — this file is a sample, not part of paneldx's CI."""
+from `paneldx run`; this file is a sample, not part of paneldx's CI."""
 import json
 from collections import Counter
 
