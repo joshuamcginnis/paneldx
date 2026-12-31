@@ -61,4 +61,10 @@ describe("toJsonl / parseJsonl", () => {
   it("parses an empty file to an empty list", () => {
     expect(parseJsonl("")).toEqual([]);
   });
+
+  it("accepts a legacy run header with 'sut' and maps it to 'target'", () => {
+    const { target, ...rest } = RUN;
+    const legacy = JSON.stringify({ ...rest, sut: target });
+    expect(parseJsonl(legacy)).toEqual([RUN]);
+  });
 });

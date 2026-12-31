@@ -65,6 +65,20 @@ export function toJsonl(lines: ResultsLine[]): string {
   return lines.map((l) => JSON.stringify(l)).join("\n") + "\n";
 }
 
+/**
+ * Legacy alias: pre-rename runs recorded the target URL as "sut". Accept it on
+ * parse so old baselines still diff; writes always use "target".
+ */
+function legacyTargetAlias(parsed: unknown): unknown {
+  if (typeof parsed !== "object" || parsed === null) return parsed;
+  const o = parsed as Record<string, unknown>;
+  if (o.type === "run" && typeof o.sut === "string" && o.target === undefined) {
+    const { sut, ...rest } = o;
+    return { ...rest, target: sut };
+  }
+  return parsed;
+}
+
 /** Parse and structurally validate a results file: exactly one run header, first; checks after. */
 export function parseJsonl(content: string): ResultsLine[] {
   const lines: ResultsLine[] = [];
@@ -79,7 +93,7 @@ export function parseJsonl(content: string): ResultsLine[] {
     } catch {
       throw new Error(`invalid JSON on line ${lineNo}: ${line.slice(0, 120)}`);
     }
-    const run = RunRecordSchema.safeParse(parsed);
+    const run = RunRecordSchema.safeParse(legacyTargetAlias(parsed));
     if (run.success) {
       runHeaders += 1;
       if (lines.length > 0) throw new Error(`run header must be the first line (line ${lineNo})`);
