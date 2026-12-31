@@ -111,7 +111,7 @@ Numbers from this repo's own runs (judge: a mid-tier open model via OpenAI-compa
 | `run`       | Execute a panel against the target (`--dry-run` for the plan)             |
 | `calibrate` | Judge self-calibration against the panel's gold set (live calls)          |
 | `gate`      | Diff a candidate run against a baseline; exit 1 on regressions            |
-| `mutate`    | Seeded degradations + stability runs: is the gate catching them? |
+| `mutate`    | Seeded degradations + stability runs: is the gate catching them?          |
 | `generate`  | LLM-assisted panel scaffolding from a use-case description                |
 | `modify`    | Natural-language edits to an existing panel (same guardrails as generate) |
 | `cohort`    | Synthea pipeline: generate a synthetic cohort → select → build encounters |
