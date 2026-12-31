@@ -15,7 +15,7 @@ method names vary by SDK version, and trace-level scores require a `trace_id`; o
 is analogous):
 
 - `name`: `paneldx.<checkId>`
-- `value`: the normalized score; `comment`: the judge detail
+- `value`: the normalized score, `comment`: the judge detail
 - `metadata`: `runId`, `panelId@panelVersion`, `encounterId`, `taxonomy`, `threshold`,
   `pass`, and every encounter label as `label.<key>`
 

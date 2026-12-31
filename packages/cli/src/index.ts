@@ -130,7 +130,7 @@ export function buildProgram(): Command {
 
   program
     .command("run")
-    .description("execute a panel against a system under test")
+    .description("execute a panel against the target")
     .argument("<panel-dir>", "path to the panel directory")
     .option(
       "--taxonomy <path>",
@@ -340,7 +340,7 @@ export function buildProgram(): Command {
 
   program
     .command("mutate")
-    .description("mutation suite + stability runs: is the gate actually catching degradations?")
+    .description("mutation suite + stability runs: is the gate catching degradations?")
     .argument("<panel-dir>", "path to the panel directory")
     .option(
       "--taxonomy <path>",
@@ -1057,7 +1057,7 @@ export function buildProgram(): Command {
           }
 
           // provenance: pre-existing encounters keep their origin/reviewStatus;
-          // only genuinely NEW encounters are tagged generated/unreviewed
+          // only NEW encounters are tagged generated/unreviewed
           const oldProvenance = new Map(
             panel.encounters.map((e) => [e.id, { origin: e.origin, reviewStatus: e.reviewStatus }]),
           );

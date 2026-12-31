@@ -8,7 +8,7 @@ import { createAiSdkClient, llmConfigFromEnv } from "@paneldx/judge";
 
 import { startServer, stopServer, type DemoTargetConfig } from "./server.ts";
 
-const USAGE = `demo-target: reference system-under-test
+const USAGE = `demo-target: reference target system
 
 Options:
   --port <n>                          listen port (default 8787)

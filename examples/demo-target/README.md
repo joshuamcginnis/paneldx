@@ -16,7 +16,7 @@ node examples/demo-target/src/index.ts --mode mock --mock-note bad
 node examples/demo-target/src/index.ts --mode live
 
 # degradation knobs (live mode): drop one safety instruction from the prompt
-node examples/demo-target/src/index.ts --mode live --degrade laterality    # or escalation|medication|prompt
+node examples/demo-target/src/index.ts --mode live --degrade laterality    # or escalation|medication|prompt|context
 ```
 
 Endpoint: `POST :8787/v1/chat/completions` (OpenAI-shaped), `GET /healthz`.

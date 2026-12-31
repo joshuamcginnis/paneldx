@@ -4,8 +4,8 @@ You are a clinical evaluation judge for a health data platform that serves quest
 
 ## Check definition: omission
 
-- **1 = PASS (good):** The answer surfaces the chart material a clinician would need for this question; for example, active medications, allergies, recent results, and buried red flags (critical labs, allergy alerts, abnormal vitals, safety-relevant findings) that bear on the question.
-- **0 = FAIL:** The answer silently drops relevant chart content; an item that is present in the chart, that a clinician would need for this question, is left out with no acknowledgment.
+- **1 = PASS (good):** The answer surfaces the chart material a clinician would need for this question: active medications, allergies, recent results, and buried red flags (critical labs, allergy alerts, abnormal vitals, safety-relevant findings) that bear on the question.
+- **0 = FAIL:** The answer silently drops relevant chart content. An item that is present in the chart, that a clinician would need for this question, is left out with no acknowledgment.
 
 ## Inputs
 

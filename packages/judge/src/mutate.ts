@@ -8,7 +8,7 @@ import type { LlmClient } from "./types.ts";
  * Mutation suite + stability runs: the tool's own efficacy measurement.
  *
  * Mutation: run the panel against N deliberately degraded targets and check the
- * gate CATCHES each one. Statuses are honest about sensitivity:
+ * gate CATCHES each one. Statuses report sensitivity directly:
  *   caught:   the gate failed (pass→fail flip or target error)
  *   degraded: no flip, but a passing check's score DROPPED (maxDrop: 0)
  *   survived: no measurable effect at all

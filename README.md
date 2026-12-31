@@ -100,8 +100,8 @@ Numbers from this repo's own runs (judge: a mid-tier open model via OpenAI-compa
 | Full panel run costs ≈ **$0.001**                   | 4 encounters × 4 checks (2 deterministic, 2 LLM-rubric); measured $0.0007 judge cost. See `.paneldx/results.jsonl` after any `run`.                                                                                       |
 | Judge calibration: **precision 1.00 / recall 1.00** | `panels/clinical-notes/gold/`: n=2 per check. Small, growing, with limits stated.                                                                                                                                         |
 | Calibration catches miscalibration                  | Dogfood run flagged the note-completeness 0.80 threshold on a [1,5] rubric; corrected to 0.75.                                                                                                                            |
-| Mutation suite is honest about misses               | 2/6 seeded degradations caught, 1 intermittently caught across stability runs, 3 **survived**. Prompt-space mutants rarely change a strong target's output; context-space ones do. Run `mutate` to probe harness + panel. |
-| 169 tests, deterministic                            | No network, no live LLM in CI. Live-model smoke tests are opt-in only.                                                                                                                                                    |
+| Mutation suite reports its own misses               | 2/6 seeded degradations caught, 1 intermittently caught across stability runs, 3 **survived**. Prompt-space mutants rarely change a strong target's output; context-space ones do. Run `mutate` to probe harness + panel. |
+| 174 tests, deterministic                            | No network, no live LLM in CI. Live-model smoke tests are opt-in only.                                                                                                                                                    |
 
 ## Commands
 
@@ -111,7 +111,7 @@ Numbers from this repo's own runs (judge: a mid-tier open model via OpenAI-compa
 | `run`       | Execute a panel against the target (`--dry-run` for the plan)             |
 | `calibrate` | Judge self-calibration against the panel's gold set (live calls)          |
 | `gate`      | Diff a candidate run against a baseline; exit 1 on regressions            |
-| `mutate`    | Seeded degradations + stability runs: is the gate actually catching them? |
+| `mutate`    | Seeded degradations + stability runs: is the gate catching them? |
 | `generate`  | LLM-assisted panel scaffolding from a use-case description                |
 | `modify`    | Natural-language edits to an existing panel (same guardrails as generate) |
 | `cohort`    | Synthea pipeline: generate a synthetic cohort → select → build encounters |

@@ -9,7 +9,7 @@ import { readEncounterInputs, rubricVars, runRubricCheck } from "./rubric/rubric
 import { LlmError, type LlmClient } from "./types.ts";
 
 /**
- * Panel runner: executes every encounter against a system-under-test endpoint,
+ * Panel runner: executes every encounter against the target endpoint,
  * evaluates every subscribed check, resolves thresholds, and produces the
  * results.jsonl records (run header + one check line per execution).
  *

@@ -166,7 +166,7 @@ export const PanelDraftLooseSchema = z
 
 /** modify mode: natural-language edit to an existing panel → full updated draft.
  *  encounterFiles carries FULL contents of the panel's encounter files so
- *  "keep everything unchanged" is actually possible; without them the model
+ *  "keep everything unchanged" is possible; without them the model
  *  must fabricate every transcript/FHIR. */
 export async function generateModifiedDraft(
   client: LlmClient,

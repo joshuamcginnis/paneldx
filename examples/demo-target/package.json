@@ -2,7 +2,7 @@
   "name": "@paneldx/demo-target",
   "version": "0.0.0",
   "private": true,
-  "description": "Reference system-under-test: tiny note-generation service with an OpenAI-compatible endpoint and degradation knobs",
+  "description": "Reference target system: tiny note-generation service with an OpenAI-compatible endpoint and degradation knobs",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

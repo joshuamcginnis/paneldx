@@ -132,7 +132,7 @@ pnpm paneldx mutate panels/clinical-notes
 ```
 
 Read the survivors carefully. They tell you which failure modes your current checks are
-blind to. (Honest example from this repo: prompt-space mutants mostly fail to change a
+blind to. (Example from this repo: prompt-space mutants mostly fail to change a
 strong model's output; context-space degradations get caught. That finding shaped the
 check library.)
 
