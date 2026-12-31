@@ -52,5 +52,6 @@ When compliance asks "what patient data does your eval pipeline use?":
 
 1. None — every fixture is synthetic; here's the generator (`cohort`, Synthea).
 2. Provenance is in the content: `origin`/`reviewStatus` per encounter.
-3. The repo's CI blocks secrets and the panels are inputs-only — no run outputs,
-   no transcripts of real usage, ever.
+3. GitHub secret scanning + push protection are enabled on the repo, panels are
+   inputs-only, and keys live only in your local gitignored `.env` — no run
+   outputs, no transcripts of real usage, ever.

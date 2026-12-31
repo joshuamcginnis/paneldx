@@ -42,7 +42,7 @@ const SEARCH_JS = `
 const box = document.getElementById('q');
 const out = document.getElementById('results');
 let idx = [];
-fetch('search-index.json').then(r => r.json()).then(j => { idx = j; });
+fetch('search-index.json').then(r => r.json()).then(j => { idx = j; }).catch(() => { /* file:// has no fetch; serve over HTTP */ });
 box?.addEventListener('input', () => {
   const q = box.value.trim().toLowerCase();
   if (q.length < 2) { out.innerHTML = ''; return; }
@@ -73,11 +73,17 @@ ${bodyHtml}
 </body></html>`;
 }
 
-function mdToPage(srcPath: string, href: string, titleOverride?: string): Page {
+function esc(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function mdToPage(srcPath: string, href: string, titleOverride?: string, linkPrefix = ""): Page {
   const md = readFileSync(srcPath, "utf8");
   const title = titleOverride ?? /^#\s+(.+)$/m.exec(md)?.[1] ?? basename(srcPath, ".md");
-  // rewrite .md links to .html
-  const html = marked.parse(md.replace(/\]\(([^)]+)\.md(#[^)]+)?\)/g, "]($1.html$2)")) as string;
+  // rewrite relative .md links to .html (linkPrefix for guides emitted as guide-*.html)
+  const html = marked.parse(
+    md.replace(/\]\((?!https?:)([^)]+)\.md(#[^)]+)?\)/g, `](${linkPrefix}$1.html$2)`),
+  ) as string;
   const text = md
     .replace(/[#*`|>[\]()_-]/g, " ")
     .replace(/\s+/g, " ")
@@ -98,18 +104,20 @@ interface Manifest {
 
 function panelIndex(): Page {
   const rows: string[] = [];
-  for (const dir of readdirSync(join(ROOT, "panels"))) {
+  for (const dir of readdirSync(join(ROOT, "panels")).toSorted()) {
     const manifestPath = join(ROOT, "panels", dir, "panel.yaml");
     if (!existsSync(manifestPath)) continue;
     const m = parse(readFileSync(manifestPath, "utf8")) as Manifest;
     const encDir = join(ROOT, "panels", dir, "encounters");
-    const encounters = existsSync(encDir) ? readdirSync(encDir).length : 0;
+    const encounters = existsSync(encDir)
+      ? readdirSync(encDir, { withFileTypes: true }).filter((e) => e.isDirectory()).length
+      : 0;
     const det = m.checks.filter((c) => c.type === "deterministic").length;
     const rub = m.checks.length - det;
     rows.push(
-      `<tr><td><code>${m.id}</code></td><td>${m.name}</td><td>${m.task}</td>` +
-        `<td>${encounters}</td><td>${det} det + ${rub} rubric</td><td>${m.version}</td></tr>\n` +
-        `<tr><td></td><td colspan="5" class="muted">${m.description}</td></tr>`,
+      `<tr><td><code>${esc(m.id)}</code></td><td>${esc(m.name)}</td><td>${esc(m.task)}</td>` +
+        `<td>${encounters}</td><td>${det} det + ${rub} rubric</td><td>${esc(m.version)}</td></tr>\n` +
+        `<tr><td></td><td colspan="5" class="muted">${esc(m.description)}</td></tr>`,
     );
   }
   const body = `<h1>Panel index</h1>
@@ -131,13 +139,17 @@ mkdirSync(OUT, { recursive: true });
 
 const pages: Page[] = [];
 
-// home = README (badge/asset paths point at GitHub since the site doesn't ship assets)
-const readmeMd = readFileSync(join(ROOT, "README.md"), "utf8").replace(
-  /\]\(assets\//g,
-  "](https://github.com/joshuamcginnis/paneldx/blob/main/assets/",
-);
+// home = README. Link fixes for the site context:
+// - images/assets → raw.githubusercontent (blob URLs serve HTML, not bytes)
+// - repo-relative links (SECURITY.md, LICENSE, panels/*) → GitHub blob pages
+const GITHUB = "https://github.com/joshuamcginnis/paneldx";
+const readmeMd = readFileSync(join(ROOT, "README.md"), "utf8")
+  .replace(/!\[([^\]]*)\]\(assets\//g, `![$1](${GITHUB}/raw/main/assets/`)
+  .replace(/\]\(assets\//g, `](${GITHUB}/blob/main/assets/`)
+  .replace(/\]\((SECURITY\.md|LICENSE|panels\/[^)]+|docs\/[^)]+)\)/g, `](${GITHUB}/blob/main/$1)`);
 const readmeHtml = marked.parse(
-  readmeMd.replace(/\]\(([^)]+)\.md(#[^)]+)?\)/g, "]($1.html$2)"),
+  // .md→.html only for relative links (skip absolute URLs — GitHub blob pages end in .md)
+  readmeMd.replace(/\]\((?!https?:)([^)]+)\.md(#[^)]+)?\)/g, "]($1.html$2)"),
 ) as string;
 pages.push({
   title: "paneldx — run the panel before you ship",
@@ -149,28 +161,32 @@ pages.push({
     .slice(0, 2000),
 });
 
-for (const docFile of readdirSync(join(ROOT, "docs")).filter((name) => name.endsWith(".md"))) {
+for (const docFile of readdirSync(join(ROOT, "docs"))
+  .filter((name) => name.endsWith(".md"))
+  .toSorted()) {
   pages.push(mdToPage(join(ROOT, "docs", docFile), docFile.replace(/\.md$/, ".html")));
 }
 
 const guidePages: Page[] = [];
-for (const guideFile of readdirSync(join(ROOT, "docs", "guides")).filter((name) =>
-  name.endsWith(".md"),
-)) {
+for (const guideFile of readdirSync(join(ROOT, "docs", "guides"))
+  .filter((name) => name.endsWith(".md"))
+  .toSorted()) {
   guidePages.push(
     mdToPage(
       join(ROOT, "docs", "guides", guideFile),
       `guide-${guideFile.replace(/\.md$/, ".html")}`,
+      undefined,
+      "guide-",
     ),
   );
 }
 const guidesBody = `<h1>Business-case guides</h1>\n<ul>\n${guidePages
-  .map((g) => `<li><a href="${g.href}">${g.title}</a></li>`)
+  .map((g) => `<li><a href="${g.href}">${esc(g.title)}</a></li>`)
   .join("\n")}\n</ul>`;
 pages.push({
   title: "Guides",
   href: "guides.html",
-  html: page("Guides", guidesBody),
+  html: guidesBody,
   text: guidePages.map((g) => g.title).join(" "),
 });
 pages.push(...guidePages);

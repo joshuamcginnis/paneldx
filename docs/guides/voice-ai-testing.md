@@ -29,8 +29,12 @@ surface) and adapt:
 
 ```bash
 cp -r panels/clinical-notes panels/voice-triage
-# edit panel.yaml: task: voice-triage-response; prune/extend checks
+# edit panel.yaml: new id + name, task: voice-triage-response; prune/extend checks
 ```
+
+Two copy-panel gotchas: rename the `id` (validation warns on id ≠ directory), and
+if you prune a rubric check, delete its `gold/<checkId>.yaml` too — a gold set
+pointing at a missing check fails validation.
 
 For voice, add encounters where the escalation trigger is _spoken casually_
 ("it's probably nothing, just a bit of pressure when I climb stairs") — the

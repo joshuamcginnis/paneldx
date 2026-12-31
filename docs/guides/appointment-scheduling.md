@@ -27,6 +27,11 @@ payload in the output text the checks see).
   `facts.availableSlots`; booked times must not conflict with
   `facts.existingAppointments`; timezone strings must match the patient's tz.
   These are exact-match rules — no judge variance.
+  _Schema note:_ deterministic kinds and `facts` fields are a closed set (today:
+  `medication-not-in-chart`, `laterality-consistency`; `medicationsInChart`,
+  `laterality`, `escalationTriggers`). `availableSlots`/`existingAppointments`
+  are _design intent_ — new facts fields and kinds are a small core change; until
+  then, run these as llm-rubric checks with the calendar facts in the prompt.
 - **Rubrics for judgment**: did the agent escalate acute symptoms instead of
   booking routine? Did it honor soft constraints (prefers mornings, hates
   Mondays) without inventing availability?

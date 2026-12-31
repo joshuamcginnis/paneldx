@@ -24,6 +24,10 @@ prep instructions); the SUT's output is the SMS text. Checks:
 - **Deterministic first**: appointment datetime and location strings must match
   `facts` exactly (a date drift is never a "judgment call"). Required strings
   (opt-out line, clinic phone) are substring checks. Length is a hard budget.
+  _Schema note:_ deterministic kinds and `facts` fields are a closed set (see the
+  schema reference); new kinds are a small core change. Today, run date/string/
+  length assertions as llm-rubric checks with the values in `facts` substituted
+  into the prompt — or propose the kind in core.
 - **One rubric for register**: "Is this a good patient SMS?" — clear, plain,
   appropriately warm, no jargon. Calibrate the threshold on a gold set of known
   good/bad texts; don't eyeball it.
